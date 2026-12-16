@@ -1,0 +1,9 @@
+.packages/
+**/bin/
+**/obj/
+dist/
+*.atlas
+*.json.bak
+*.user
+node_modules/
+tests/output/
