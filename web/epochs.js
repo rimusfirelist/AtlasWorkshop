@@ -45,7 +45,7 @@ function resetTimeline(){
 }
 function sortEras(list){return list.sort((a,b)=>a.year-b.year)}
 function clearEraSelection(){
- invalidateAnalysis();miniCache=null;layer='';activeVector='';selection.clear();selectedNode=null;vertices=[];gesture=null;
+ invalidateAnalysis();miniCache=null;layer='';activeVector='';selection.clear();selectedNode=null;vertices=[];undoPoints=[];gesture=null;
  scope=reg(scope)?.id||'';regionId=scope;selected=feature(selected)||reg(selected)?selected:'';
  if(!layerBy(tableState.l)&&tableState.l!=='all')Object.assign(tableState,{l:'all',where:null,q:''});
  resetTerrainUI();travel.result=null

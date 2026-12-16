@@ -171,9 +171,9 @@ function streamLines(d,threshold){
  const {acc,down,order}=drainage(d),up=new Uint8Array(d.z.length),paths=[];
  for(let i of order)if(acc[i]>=threshold&&down[i]>=0)up[down[i]]++;
  for(let i of order)if(acc[i]>=threshold&&up[i]!==1&&down[i]>=0){
-  const pts=[cellPoint(d,i)];let j=i;
-  do{j=down[j];pts.push(cellPoint(d,j))}while(up[j]===1&&down[j]>=0);
-  paths.push({pts,cells:acc[i]})
+  const pts=[cellPoint(d,i)],upstream=[acc[i]];let j=i;
+  do{const prev=j;j=down[j];pts.push(cellPoint(d,j));upstream.push(up[j]>1?acc[prev]+1:acc[j])}while(up[j]===1&&down[j]>=0);
+  paths.push({pts,cells:acc[i],upstream})
  }
  return paths
 }
@@ -288,7 +288,7 @@ function flowDialog(){
    if(!doc.rings.length)throw Error('内置河道按海岸裁切，请先画出陆地');
    terrainUI.threshold=val.read();let list=streamLines(d,val.read()/cellArea(d));
    if(!list.length||list.length>8000)throw Error(list.length?'支流过多，请增大起流面积':'未找到河道，请减小起流面积');
-   let add=list.map(({pts,cells},i)=>({id:id(),type:'river',pts,width:d.cell*clamp(.12*Math.sqrt(cells*cellArea(d)/val.read()),.13,.9),color:'#287ea9',name:'支流 '+(i+1),generated:'d8',attrs:{起点汇水面积:Number((cells*cellArea(d)).toPrecision(6))}}));
+   let add=list.map(({pts,cells,upstream},i)=>riverWidths({id:id(),type:'river',color:'#287ea9',name:'支流 '+(i+1),generated:'d8',attrs:{起点汇水面积:Number((cells*cellArea(d)).toPrecision(6))}},pts,upstream.map(n=>d.cell*.46*(1-Math.exp(-.145*Math.sqrt(n*cellArea(d)/val.read())))),'d8'));
    change({features:doc.features.filter(o=>!(replace.checked&&o.generated==='d8')).concat(add)},'生成 '+add.length+' 段河道')
   }
  })

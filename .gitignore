@@ -7,3 +7,13 @@ dist/
 *.user
 node_modules/
 tests/output/
+.atlas-local/
+*.zip
+*.exe
+*.dll
+*.pdb
+*.log
+.env
+.env.*
+startup.txt
+check.png

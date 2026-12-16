@@ -1,31 +1,40 @@
 'use strict';
 function chooseVector(kind){
- const l=[layerBy(activeVector),...doc.layers].find(l=>l?.kind===kind&&l.visible&&!l.locked);
+ const l=[layerBy(activeVector),...doc.layers].find(l=>matchesTool(l,kind)&&l.visible&&!l.locked);
  if(l)activeVector=l.id;else activeVector='';
  return l
 }
 function addGeo(kind,points){
- const l=chooseVector(kind)||vectorLayer(vectorKinds[kind]+'图层 '+(doc.layers.filter(l=>l.kind===kind).length+1),kind);
+ const exists=chooseVector(kind);
+ if(!exists&&doc.layers.some(l=>matchesTool(l,kind))){toast('目标图层已锁定或隐藏，请解锁或另建图层');return false}
+ const l=exists||makeTarget(kind);
  const geometry=kind==='point'?{x:points[0][0],y:points[0][1]}:kind==='line'?{pts:points}:{rings:calc([points],[],'add')};
- if(geometry.rings&&!geometry.rings.length)return toast('无法闭合，检查节点');
+ if(geometry.rings&&!geometry.rings.length){toast('无法闭合，检查节点');return false}
  let o={id:id(),type:'vector',layerId:l.id,name:'',attrs:{},...geometry};
  if(!layerBy(l.id)){makeLayer(l,[o]);layer='';refresh()}
- else{layer='';addObject(o)}
+ else{layer='';addObject(o)}return true
 }
 function drawVertex(k,e,p){
- if(measureFixed){vertices=[];measureFixed=false}
- let q=e.shiftKey||k==='split'||k==='edge'||k==='measure'||k==='acreage'?p:snapTo(p);
+ if(measureFixed)cancelPoints();
+ let q=e.shiftKey||byPoints(k)||k==='split'||k==='edge'||k==='measure'||k==='acreage'?p:snapTo(p);
  if(k==='point')return addGeo(k,[q]);
- if(!vertices.length||distance(q,vertices.at(-1))*view.s>1.5)vertices.push(q);
- cursor=q;overlay()
+ if(!vertices.length||distance(q,vertices.at(-1))*view.s>1.5){vertices.push(q);undoPoints=[]}
+ cursor=q;syncPointActions();overlay()
 }
-function completeDrawing(){
+function completeDrawing(free=false){
+ if(byPoints()){
+  if(vertices.length<2)return toast('请至少放置两个点');
+  if(blocked(tool))return;
+  const pts=pathPoints(vertices.slice());
+  commitStroke({k:tool,pts,radii:pts.map(()=>brushSize[tool]*.5/view.s),free:free===true});
+  cancelPoints();return
+ }
  if(tool==='edge')return closeOutline();
  if(tool==='split')return splitDistrict();
  if(tool==='measure'||tool==='acreage'){measureFixed=true;overlay();return}
  if(!['line','polygon'].includes(tool))return;
  if(vertices.length<(tool==='polygon'?3:2))return toast('控制点不足');
- const points=vertices;vertices=[];addGeo(tool,points);overlay()
+ if(addGeo(tool,vertices))cancelPoints()
 }
 function showMeasurement(ps){
  let closed=tool==='acreage',total=sequenceLength(ps,closed)*doc.km;
@@ -78,8 +87,8 @@ function editNodeData(node,dest,del=false){
   if(!fixed.length||fixed.length!==rings.length)return toast('节点移动会改变环的拓扑，请换个位置');
   result={rings}
  }else{
-  let radii=o.radii?.slice();
-  if(radii){if(del)radii.splice(j,1);else if(insert)radii.splice(j,0,(radii[j-1]+radii[j])/2)}
+  let radii=riverWithSamples(o).radii?.slice();
+  if(radii){if(del)radii.splice(j,1);else if(insert)radii.splice(j,0,atSegment(o.pts,radii,j,nearest(node.p,o.pts[j-1],o.pts[j])))}
   result=rebuildLine(o,ps,radii);
   if(o.type==='ridge'&&Array.isArray(o.high)&&o.high.length===o.pts.length){
    const high=o.high.slice();if(del)high.splice(j,1);else if(insert)high.splice(j,0,(high[j]+high[j-1])/2);result.high=high
@@ -150,19 +159,20 @@ function splitAtNode(){
  const o=active(),n=selectedNode;
  if(!o?.pts||n?.object!==o||n.j<=0||n.j>=o.pts.length-1)return toast('请先选中线中部的节点');
  if(blocked(keyOf(o)))return;
- const sub=(start,end)=>rebuildLine(o,o.pts.slice(start,end),o.radii?.slice(start,end));
+ const radii=riverWithSamples(o).radii;
+ const sub=(start,end)=>rebuildLine(o,o.pts.slice(start,end),radii?.slice(start,end));
  let first=sub(0,n.j+1),last={...sub(n.j),id:id()};
  if(o.type==='ridge'){const t=(o.fromT??0)+((o.toT??1)-(o.fromT??0))*sequenceLength(first.pts)/(sequenceLength(o.pts)||1);first.toT=last.fromT=t}
  selectedNode=null;change({features:doc.features.flatMap(f=>f===o?[first,last]:[f])},'在节点处断开')
 }
 function simplifyLine(o,tol){
- const ps=o.pts,keep=new Set([0,ps.length-1]),ranges=[[0,ps.length-1]];
+ const rs=riverWithSamples(o).radii,ps=o.pts,keep=new Set([0,ps.length-1]),ranges=[[0,ps.length-1]];
  while(ranges.length){
   let [a,b]=ranges.pop(),m=tol,index=-1;
-  for(let i=a+1;i<b;i++){let d=distance(ps[i],nearest(ps[i],ps[a],ps[b]));if(d>m){index=i;m=d}}
+  for(let i=a+1;i<b;i++){let q=nearest(ps[i],ps[a],ps[b]),d=distance(ps[i],q);if(rs){const t=distance(ps[a],q)/(distance(ps[a],ps[b])||1);d=Math.max(d,Math.abs(rs[i]-rs[a]-(rs[b]-rs[a])*t))}if(d>m){index=i;m=d}}
   if(index>0){keep.add(index);ranges.push([a,index],[index,b])}
  }
- return rebuildLine(o,ps.filter((_,i)=>keep.has(i)),o.radii?.filter((_,i)=>keep.has(i)))
+ return rebuildLine(o,ps.filter((_,i)=>keep.has(i)),rs?.filter((_,i)=>keep.has(i)))
 }
 function removeSelected(){
  const items=selectionObjects();if(items.length<=1)return discard(items[0]);

@@ -1,9 +1,9 @@
 'use strict';
-// Workspace state never travels inside a shared map.
+// Local startup defaults and portable, per-document workspace layouts.
 const prefKey='atlas.interface.3',workspaceKey='atlas.panels.3';
 function readLocal(key,otherwise){try{return JSON.parse(localStorage.getItem(key))||otherwise}catch{return otherwise}}
 function putLocal(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{toast('界面偏好未写入本机')}}
-const defaultPrefs={theme:'charcoal',density:'normal',autosave:3,undo:50,reverse:false,snapEnabled:true,snap:10,hints:true};
+const defaultPrefs={theme:'charcoal',density:'normal',autosave:3,undo:50,reverse:false,tooltips:true,snapEnabled:true,snap:10,hints:true};
 let prefs={...defaultPrefs,...readLocal(prefKey,{})};
 for(let [k,lo,hi] of [['undo',5,150],['autosave',1,60],['snap',2,40]])prefs[k]=clamp(+prefs[k]||defaultPrefs[k],lo,hi);
 function applyPreferences(){
@@ -23,7 +23,7 @@ function preferencesDialog(){
   let p=page('界面');
   setting(p,'界面亮度','theme','select',{ink:'深色',charcoal:'中灰',slate:'浅灰'});
   setting(p,'面板间距','density','select',{compact:'紧凑',normal:'标准',touch:'较宽'});
-  setting(p,'底部提示','hints','checkbox');
+  setting(p,'底部提示','hints','checkbox');setting(p,'悬停帮助','tooltips','checkbox');
   note(p,'仅影响本机工作区，不改变导出颜色或工程内容。');
   p=page('选择与显示');setting(p,'反向滚轮','reverse','checkbox');setting(p,'智能吸附','snapEnabled','checkbox');setting(p,'吸附距离 px','snap','number',{min:2,max:40,step:1});
   note(p,'沿线绘图与节点编辑共用吸附距离。按 Shift 临时绕过吸附。');
@@ -62,7 +62,8 @@ const paneNames={overview:'导航器',history:'历史记录',analysis:'分析',r
 const paneNodes={},recordPairs={regions:['search','list'],layers:['layerSearch','layerList'],items:['itemSearch','itemList']};
 let savedLayout=readLocal(workspaceKey,{}),workspaceName='design',panes,hiddenWorkspace=false,previousTab='',panelIndex=20,resumeTable=false;
 function rememberWorkspace(){
- savedLayout[workspaceName]=panes;savedLayout.last=workspaceName;putLocal(workspaceKey,savedLayout)
+ savedLayout[workspaceName]=panes;savedLayout.last=workspaceName;
+ if(!projectSpaces)putLocal(workspaceKey,savedLayout);else if(spaceSignature!==null)checkLayoutChange()
 }
 function group(ids,active,height,place='right'){return {ids,active,place,weight:height,collapsed:false}}
 function initialLayout(name){
@@ -181,7 +182,7 @@ function dropZone(e,g,key){
   }
   for(let place of ['left','right']){
    const left=place==='left',edge=left?stageRect.left:stageRect.right;
-   if(Math.abs(x-edge)<46||left&&x<68||!left&&x>innerWidth-32)return {place,rect:[left?stageRect.left:stageRect.right-218,stageRect.top,218,stageRect.height],label:left?'停靠到左侧':'停靠到右侧'}
+   if(Math.abs(x-edge)<46||left&&x<=stageRect.left||!left&&x>innerWidth-32)return {place,rect:[left?stageRect.left:stageRect.right-218,stageRect.top,218,stageRect.height],label:left?'停靠到左侧':'停靠到右侧'}
   }
  }
  return {place:'float',rect:[clamp(x-65,0,innerWidth-270),clamp(y-14,36,innerHeight-240),270,240],label:'浮动窗口'}
@@ -265,7 +266,7 @@ function loadWorkspace(name,reset=false){
  const saved=savedLayout[name];
  panes=!reset&&validLayout(saved)?saved:structuredClone(spaceCatalog.find(s=>s.key===name)?.base||initialLayout(name));
  if(reset)document.documentElement.style.removeProperty('--table');
- $('rail').classList.toggle('single',panes.single);$('columns').textContent=panes.single?'››':'‹‹';
+ railDisplay();
  $('workspace').value=name;
  tab=groupFor('regions')?.active||'regions';if(!recordPairs[tab])tab='layers';
  mountPanels();document.documentElement.style.setProperty('--table',(panes.tableSize||248)+'px');showTable(!!panes.table);rememberWorkspace();drawSpaceTabs();refresh()
@@ -296,7 +297,7 @@ function bootWorkspace(){
  $('regionRemove').onclick=()=>{if(reg(selected))discard(reg(selected))};
  $('objectRemove').onclick=()=>{if(selection.size>1)removeSelected();else if(feature(selected))discard(feature(selected))};
  $('workspace').onchange=e=>loadWorkspace(e.target.value);
- $('columns').onclick=()=>{panes.single=!panes.single;$('rail').classList.toggle('single',panes.single);$('columns').textContent=panes.single?'››':'‹‹';rememberWorkspace()};
+ $('columns').onclick=cycleRail;
  for(let k of ['left','right']){
   let grip=$(k==='left'?'leftGrip':'sideGrip');
   bindResize(grip,e=>{let start=panes[k];return v=>{panes[k]=clamp(start+(k==='left'?1:-1)*(v.clientX-e.clientX),235,540);sizeBanks()}});
@@ -320,7 +321,7 @@ function rebuildSpaceMenu(){
  const m=$('workspace');m.replaceChildren();
  for(let s of spaceCatalog)m.add(new Option(s.label,s.key));
  m.add(new Option('专注画布','focus'));m.value=workspaceName;
- putLocal(catalogKey,spaceCatalog)
+ if(!projectSpaces)putLocal(catalogKey,spaceCatalog)
 }
 function stepSpace(d){
  const i=spaceCatalog.findIndex(s=>s.key===workspaceName);
@@ -350,7 +351,7 @@ function editSpace(copy){
  const item=spaceCatalog.find(s=>s.key===workspaceName);
  modal(copy?'新建工作区':'管理工作区',a=>{
   const name=field(a,'名称',item.label+(copy?' 副本':''),'text',null,{maxLength:18});
-  note(a,copy?'复制面板位置、分组、工具栏及属性表布局。可在右键菜单中重新设定默认布局。':'窗口位置自动保存在本机，拖动顶部工作区标签可调整顺序。');
+  note(a,copy?'复制面板位置、分组、工具栏及属性表布局。可在右键菜单中重新设定默认布局。':projectSpaces?'标签、顺序和面板布局随工程保存。使用 Ctrl+S 将变更写入文件。':'当前为启动布局。新工程将以此作为初始布局。');
   let action;
   if(!copy)action=field(a,'操作','rename','select',null,{rename:'只修改名称',reset:'重置为默认布局',...(item.base?{store:'将当前布局设为默认',remove:'移除此自定义工作区'}:{})});
   return()=>{
@@ -401,4 +402,50 @@ function panelMenu(g,x,y){
  }]);
  menu.replaceChildren();menu.hidden=false;menu.dataset.key='panel';commandList(menu,rows);
  menu.style.left=clamp(x,4,innerWidth-menu.offsetWidth-6)+'px';menu.style.top=clamp(y,35,innerHeight-menu.offsetHeight-6)+'px'
+}
+
+// Keep a portable set of tabs with the map. Never apply an imported layout to the startup profile.
+let projectSpaces=false,spaceSignature=null;
+function layoutSignature(){
+ // Navigating between tabs should not mark the map dirty. Track edits to the layouts themselves.
+ return JSON.stringify(spaceCatalog.map(s=>{
+  const p=portableLayout(savedLayout[s.key]||s.base||initialLayout(s.key));
+  for(let g of p.sections)delete g.active;
+  return [s.key,s.label,s.base,p]
+ }))
+}
+function checkLayoutChange(){
+ const now=layoutSignature();if(spaceSignature===now)return;
+ spaceSignature=now;dirty=true;host?.postMessage({cmd:'dirty',value:true});
+ if(!$('fileTitle').textContent.endsWith('  •'))$('fileTitle').textContent+='  •';
+ scheduleSave()
+}
+function portableLayout(s){
+ if(!s||!Array.isArray(s.sections)||s.sections.length>Object.keys(paneNames).length||s.sections.some(g=>!g)||!validLayout(s))return null;
+ const num=(v,d,min=0,max=10000)=>Number.isFinite(v)?clamp(v,min,max):d;
+ return {left:num(s.left,275,220,570),right:num(s.right,310,220,570),single:!!s.single,compact:!!s.compact,table:!!s.table,
+  tableSize:num(s.tableSize,248,100,Math.max(125,innerHeight/2)),
+  sections:s.sections.map(g=>({ids:[...g.ids],active:g.active,place:g.place,weight:num(g.weight,1,.001),collapsed:!!g.collapsed,
+   ...(g.place==='float'?{x:num(g.x,350),y:num(g.y,120),w:num(g.w,290,230),h:num(g.h,300,105)}:{})}))}
+}
+function saveProjectSpaces(){
+ const tabs=spaceCatalog.map(({key,label,base})=>({key,label,base:portableLayout(base),layout:portableLayout(key===workspaceName?panes:savedLayout[key])}));
+ return {tabs,active:workspaceName}
+}
+function bindProjectSpaces(data){
+ projectSpaces=true;spaceSignature=null;
+ const defaults=readLocal(catalogKey,[]),layouts=readLocal(workspaceKey,{});
+ const restored=Array.isArray(data?.tabs),source=restored?data.tabs:Array.isArray(defaults)?defaults:[];
+ const catalog=[],saved={},seen=new Set();
+ for(let s of source.slice(0,128)){
+  if(!s||typeof s.key!=='string'||!s.label||typeof s.label!=='string'||seen.has(s.key))continue;
+  let base=portableLayout(s.base);
+  if(!Object.hasOwn(builtins,s.key)&&(!/^user_[a-z0-9]{1,80}$/.test(s.key)||!base))continue;
+  seen.add(s.key);catalog.push({key:s.key,label:s.label.trim().slice(0,18),base});
+  let layout=portableLayout(restored?s.layout:layouts[s.key]);if(layout)saved[s.key]=layout
+ }
+ for(let [key,label] of Object.entries(builtins))if(!seen.has(key))catalog.push({key,label});
+ const last=restored?data.active:layouts.last;
+ savedLayout=saved;spaceCatalog=catalog;rebuildSpaceMenu();
+ loadWorkspace(spaceCatalog.some(s=>s.key===last)?last:'design');spaceSignature=layoutSignature()
 }

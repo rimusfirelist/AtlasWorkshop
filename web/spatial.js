@@ -50,9 +50,15 @@ function objectHit(o,p,tol){
  if(o.pts)return distance(o.pts[0],p)<=tol||!!closestPath(p,[o.pts],false,tol);
  return false
 }
+const clipLookups=new WeakMap();
+function intersectsScope(o,rs){
+ let cache=clipLookups.get(rs);if(!cache){cache=new WeakMap();clipLookups.set(rs,cache)}
+ if(!cache.has(o))cache.set(o,intersects(o,rs));
+ return cache.get(o)
+}
 function visibleObject(o){
  const l=layerBy(keyOf(o));
- return !!l?.visible&&!o.hide&&(o.type?(!scope||!o.worldOnly):o.parent===scope)
+ return !!l?.visible&&!o.hide&&(o.type?(!scope||!o.worldOnly&&(o.path||intersectsScope(o,reg(scope).rings))):o.parent===scope)
 }
 function pickAt(p,paths=false){
  if(scope&&!contains(reg(scope).rings,p))return;
@@ -64,8 +70,12 @@ function pickAt(p,paths=false){
   }
   let a=groups.get(l.id)||[];
   for(let i=a.length-1;i>=0;--i){
-   let o=a[i];if(o.hide||scope&&o.worldOnly||paths&&!(o.pts||o.rings))continue;
-   if(objectHit(o,p,Math.max(tol,o.r||0,(o.width||0)*.5)))return o
+   let o=a[i];if(o.hide||scope&&o.worldOnly||paths&&!(o.pts||o.rings)||paths==='text'&&!(o.pts?.length>=2))continue;
+   if(o.type==='river'&&!o.canal&&o.pts.length>1){
+    const rs=displayWidths(o,view.s),mx=memo(rs,'max',()=>rs.reduce((a,b)=>Math.max(a,b),0));
+    const h=closestPath(p,[o.pts],false,tol+mx);
+    if(h&&h.d<=tol+atSegment(o.pts,rs,h.j,h.p))return o
+   }else if(objectHit(o,p,Math.max(tol,o.r||0,(o.width||0)*.5)))return o
   }
  }
 }
@@ -115,9 +125,7 @@ function makeLayer(l,objects=[],msg='新建矢量图层'){
 }
 function rebuildLine(o,pts,radii=o.radii){
  const result={...o,pts};
- if(o.type==='river'&&radii){
-  result.radii=radii;result.band=outline(pts,radii);result.width=2*radii.reduce((a,b)=>a+b,0)/pts.length
- }
+ if(o.type==='river'&&radii&&!o.canal)return riverWidths(o,pts,radii,o.widthMode==='flat'?'flat':'sampled');
  delete result.path;delete result.extent;return result
 }
 function translateObject(o,dx,dy){

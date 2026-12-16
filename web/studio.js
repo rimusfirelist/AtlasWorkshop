@@ -13,7 +13,8 @@ const tools={
  edge:['沿边描绘','P','M3 20L6 9L17 4L20 7L15 18ZM3 20L11 12M14 6L18 10M10 11h2v2h-2z','逐点勾边 · 双击或 Enter 闭合 · 退格回退一点'],
  warp:['推拉岸线','W','M3 4Q15 7 9 13T15 21M13 11H22L18 7M22 11L18 15','从岸边向内外拉动 · 笔径决定影响范围'],
  biome:['地表笔刷','J','M12 21V11M7 17L12 12L16 16M12 3Q1 6 5 15L8 17M12 3Q22 6 19 14L17 17','在陆地绘制森林、草原、荒漠等地表纹理 · Alt 擦除同类'],
- river:['绘制河流','R','M4 3Q16 3 9 10T19 21M10 12L18 6','从源头向下游绘制 · 末端靠近河岸会吸附'],
+ width:['河宽工具','Shift+W','M4 6Q14 3 20 8M4 18Q14 21 20 16M12 2V22M9 5L12 2L15 5M9 19L12 22L15 19','横拖河岸调宽 · Alt 收窄 · Shift 缩放整条 · 单击选择河流'],
+ river:['绘制河流','R','M4 3Q16 3 9 10T19 21M10 12L18 6','从上游向下游画 · Shift 临时跳过吸附 · Shift+W 调整局部河宽'],
  lake:['绘制湖泊','L','M4 15Q1 11 6 9Q11 6 14 3Q20 3 19 9Q24 14 16 17Q13 24 9 18Z','画出湖面 · 也可选沿边描绘勾勒湖岸'],
  dry:['擦除水系','D','M13 3Q4 13 8 18T18 12M2 21L22 3','擦去湖面或河段，河道会在断口分段'],
  ridge:['绘制山脉','M','M1 19L10 4L16 14L19 9L23 19ZM7 9L11 11L13 9M10 11L7 17','拖动生成山脊纹理 · 点放独峰 · Alt 擦山'],
@@ -37,7 +38,7 @@ function blank(title='未命名地图',w=1600,h=1100,km=1){
 }
 let doc=blank(),selected='',regionId='',scope='',tab='regions',tool='select',layer='',dirty=false;
 let view={x:0,y:0,s:1},W=100,H=100,dpr=1,gesture=null,vertices=[],cursor=null,space=false;
-let past=[],future=[],nextSave=0,toastId=0,redraw=0,focusMode=true;
+let past=[],future=[],nextSave=0,toastId=0,redraw=0;
 let tablet={driver:'auto',enabled:true,low:.2,gamma:1,stabilize:.32},winPressure=0,winStamp=0,penStatus='等待笔输入';
 let ink={icon:'city',color:'#234258',size:14,width:1.2,steep:.62,high:.72,side:0,style:'国界',snap:true,rise:'middle'};
 let smoothEdge=true,brushSize={elevate:65,biome:36,land:32,cut:26,region:32,lake:24,river:5,dry:16,ridge:32,unridge:20,warp:75,border:2};
@@ -82,7 +83,7 @@ function rewind(redo){
  if(!src.length)return;
  let previousEra=doc.era,a=src.pop();dst.push({...state(),title:a.title});({doc,selected,regionId,scope}=a);
  if(doc.era!==previousEra){resetTimeline();clearEraSelection()}
- vertices=[];gesture=null;touched((redo?'重做 · ':'撤销 · ')+a.title)
+ vertices=[];undoPoints=[];gesture=null;touched((redo?'重做 · ':'撤销 · ')+a.title)
 }
 function setLayer(id,patch){change({layers:doc.layers.map(l=>l.id===id?{...l,...patch}:l)},'更新图层')}
 function blocked(k){let a=doc.layers.find(l=>l.id===k);if(!a||!a.visible||a.locked){toast(layerName(k)+'图层已隐藏或锁定');return true}return false}
@@ -103,6 +104,7 @@ function highlight(o,locate=false,keepSet=false){
  refresh()
 }
 function refresh(){
+ if(!symbolFor(ink.icon)){ink.icon='city';ink.stamp=false;if(tool==='marker')localOptions()}
  host?.postMessage({cmd:'dirty',value:dirty});
  $('fileTitle').textContent=doc.title+(currentEra()?' · '+currentEra().year:'')+(dirty?'  •':'');$('undo').disabled=!past.length;$('redo').disabled=!future.length;
  panels();syncWorkbench();requestPaint()

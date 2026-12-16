@@ -1,6 +1,6 @@
 # 工程接口 v3
 
-0.3 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
+0.4 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
 
 `.atlas` 使用 UTF-8 JSON。可以在任意环境生成，再用文件选择器打开。下面是一个可直接保存为 .atlas 的例子。
 
@@ -33,7 +33,7 @@
 - rings 是轮廓环列表。环由至少三组数对组成，不必重复首点。奇偶规则确定岛、洞与内岛。输入时保持同级政区无重叠，子区位于父区内。导入只检查数据格式和层级循环，不能替代几何检查。
 - regions 与 features 共用一个唯一 ID 空间。顶级政区 parent 为空字符串，下级指向现有政区 ID。区域标签坐标由 x、y 指定，扩展字段有 kind、seat、sx、sy、info、size 和 angle。focus 指定当前隔离区。
 - bookmarks 数组每项为名称、中心 x、中心 y、可视宽度、高度和可选的焦点政区 ID。layers 省略时使用默认图层顺序。
-- features 可使用 river、ridge、lake、border、marker、label 和 pattern。河流和边界线使用 pts 和 width，河流点序由上游指向下游。可变宽笔迹另存每个点的 radii 与轮廓 band。湖泊和纹理用 rings。山脉用 pts、半径 r、相对高度 high、陡度 steep、坡向 side、随机种子 seed。符号和标签使用 x、y、text、size。标记 icon 可选 capital、city、port、ruin、star、peak、dot。
+- features 可使用 river、ridge、lake、border、marker、label 和 pattern。河流和边界线使用 pts 和 width，河流点序由上游指向下游。可变宽河流的 radii 与 pts 一一对应，单位为地图单位，存储半径。width 是平均直径。widthMode 标记 flow、pressure、flat、d8 或 sampled。屏幕与 SVG 从同一采样序列构造轮廓。旧 band 可读取，新编辑不再保存冗余面。湖泊和纹理用 rings。山脉用 pts、半径 r、相对高度 high、陡度 steep、坡向 side、随机种子 seed。符号和标签使用 x、y、text、size。标记 icon 可选内置符号键或当前工程的自定义键。
 - 参考图 reference 通过 src 内嵌 PNG、JPEG 或 WebP，rect 指定左、上、宽、高。文件中不需要绝对路径。
 
 ## 扩展数据
@@ -50,13 +50,15 @@
 - epochs 按 year 从小到大排序。id 必须唯一，era 指向当前年份条目，当前条目的 scene 为 null，画面数据在顶层字段。其他条目在 scene 中保留地区、海陆、图层、地物、参考图、图例标题及附注、专题和高程。reuse 数组列出保存时与当前画面共享的字段名，在加载时还原。文档坐标、图幅和版面在各年代共享。
 - sheet 的 paper 取 a4、a4p、a3、a3p。items 从后向前绘制，每个对象的位置和宽高单位为 0.25 毫米。map 的 cam 是中心 X、中心 Y、每地图单位在纸面上占用的排版单位数。root 可指向政区，era 可固定年代。legend 的 link 关联图框。text 保存文字、字级、对齐方式和颜色。
 - legendPos 保存自由图例在剩余画布宽高中的相对位置。letter.mode 可为 auto、fixed、off 或 path。点标注的 x、y 为显示像素偏移，沿线标注的 x 是中心位置百分比，y 为法向偏移。pad 为避让边距，tracking 为沿线字距。
-- 窗口、快捷布局、界面首选项和输入设备保存在本机。撤销历史、临时路线和年代对照分隔线不写入工程。
+- workspaces.active 为打开时选中的标签键。tabs 按显示顺序保存 key、label、base、layout。布局描述面板组、当前面板、停靠、折叠、尺寸及工具栏模式，打开时重新验证。空缺时使用启动模板。
+- symbols 是在各年代共享的自定义符号集，最多 512 项。每项有唯一的 u_ 前缀 key、名称 name、颜色 color、填充 fill 和 24 × 24 路径 d。工程只存储路径，排除脚本、外链和 SVG 文档。
+- 界面首选项和输入设备保存在本机。撤销历史、临时路线和年代对照分隔线不写入工程。
 
 ## 项目模块
 
 web/workspace.js 管理面板组与预设。web/terrain.js 管理高程和汇流。web/traffic.js 管理交通拓扑。web/epochs.js 管理年代切换与共享场景。web/lettering.js 实现标注设置、路径采样和图例拖动。web/layout.js 实现页面与多图框输出。web/example.js 定义可编辑的虚构示例。
 
-web/spatial.js 实现平面关系、缓冲、分析检查与分区。web/editing.js 实现点线面输入和直接编辑。web/exchange.js 负责本地与地理坐标交换。web/datatable.js 管理字段、表格和专题设色。web/workbench.js 管理菜单、导航、图层面板、快捷工作区与制图命令。
+web/toolbar.js 管理绘制入口和控制点操作，web/context.js 管理上下文菜单与悬停提示，web/rivers.js 负责河宽采样、编辑和渲染，web/signs.js 提供符号库与自定义图标。web/spatial.js 实现平面关系、缓冲、分析检查与分区。web/editing.js 实现点线面输入和直接编辑。web/exchange.js 负责本地与地理坐标交换。web/datatable.js 管理字段、表格和专题设色。web/workbench.js 管理菜单、导航、图层面板、快捷工作区与制图命令。
 
 `web/geometry.js` 实现轮廓布尔运算、笔压轮廓和岸线变形。`web/studio.js` 管理工程版本和相机。`web/render.js` 共用屏幕、PNG 和 SVG 渲染流程。`web/input.js` 处理笔输入、擦除与行政区改隶。`web/files.js` 管理文件检查、持久化和恢复。桌面通信仅面向随程序打包的本地页面。
 

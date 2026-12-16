@@ -5,6 +5,8 @@ function checkDocument(o){
  const rings=a=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length>=3&&r.every(coord));
  ok(['AtlasWorkshop/1','AtlasWorkshop/2','AtlasWorkshop/3'].includes(o.format)&&typeof o.title==='string'&&o.km>0&&Number.isFinite(o.km)&&o.bounds?.length===4&&o.bounds.every(Number.isFinite)&&o.bounds[2]>0&&o.bounds[3]>0);
  ok(rings(o.rings)&&Array.isArray(o.features)&&Array.isArray(o.regions));
+ if(o.symbols)ok(Array.isArray(o.symbols)&&o.symbols.length<=512&&o.symbols.every(validSign)&&new Set(o.symbols.map(s=>s.key)).size===o.symbols.length);
+ const known=k=>typeof k==='string'&&(Object.hasOwn(icons,k)||o.symbols?.some(s=>s.key===k));
  const ids=new Set();
  for(let f of [...o.regions,...o.features]){
   ok(f.id&&typeof f.id==='string'&&!ids.has(f.id));ids.add(f.id);
@@ -17,7 +19,7 @@ function checkDocument(o){
   if(f.type==='river')ok(f.pts?.length&&(!f.radii||f.radii.length===f.pts.length&&f.radii.every(t=>Number.isFinite(t)&&t>0)));
   if(f.type==='label'||f.type==='marker')ok(typeof f.text==='string');
   if(f.type==='label'||f.type==='marker')ok(coord([f.x,f.y]));
-  if(f.type==='marker')ok(Object.hasOwn(icons,f.icon));
+  if(f.type==='marker')ok(known(f.icon));
  }
  const dict=new Map(o.regions.map(r=>[r.id,r]));
  for(let r of o.regions){
@@ -40,7 +42,7 @@ function checkDocument(o){
   else{
    ok(/^v_[a-zA-Z0-9_-]+$/.test(l.id)&&Object.hasOwn(vectorKinds,l.kind)&&typeof l.name==='string'&&hex(l.color)&&hex(l.stroke));
    ok(Number.isFinite(l.width)&&l.width>0&&Number.isFinite(l.fill)&&l.fill>=0&&l.fill<=100);
-   ok(!l.icon||Object.hasOwn(icons,l.icon));ok(!l.font||Number.isFinite(l.font));
+   ok(!l.icon||known(l.icon));ok(!l.font||Number.isFinite(l.font));
   }
   if(l.speed!=null)ok(Number.isFinite(l.speed)&&l.speed>0);
   if(l.fields)ok(Array.isArray(l.fields)&&l.fields.every(f=>typeof f.name==='string'&&['number','text'].includes(f.type)))
@@ -77,10 +79,11 @@ function checkDocument(o){
  return o
 }
 let savedStamp=null,dbHandle=null,pendingAuto=0;
-function snapshot(){return packEpochs({...doc,format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
-function loadProject(next,restored=false){
+function snapshot(){return packEpochs({...doc,workspaces:saveProjectSpaces(),format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
+function loadProject(next,restored=false,startup=false){
  const o=checkDocument(next);clearTimeout(pendingAuto);nextSave++;resetWorkspace();doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;layer='';
  $('search').value='';$('status').textContent=restored?'草稿已恢复，请另存':'就绪 · '+doc.features.length+' 个对象';
+ if(!startup){bindProjectSpaces(o.workspaces);resize()}
  chooseTool('select');if(o.view)frame(o.view);else fit();warmMetrics()
 }
 function guard(fn){
@@ -119,15 +122,15 @@ function download(data,type,name){
 }
 function titleSafe(){return doc.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,100)||'地图'}
 $('save').onclick=async()=>{
- const base=doc,blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),name=titleSafe()+'.atlas';
+ const base=doc,baseLayout=spaceSignature,blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),name=titleSafe()+'.atlas';
  try{
   if(window.showSaveFilePicker&&!host){
    let h=await showSaveFilePicker({suggestedName:name,types:[{description:'地图工程',accept:{'application/json':['.atlas']}}]});
    let wr=await h.createWritable();await wr.write(blob);await wr.close();
   }else if(host){
-   savedStamp=doc;host.postMessage({cmd:'save',name,data:await blob.text()});return
+   savedStamp={doc:base,layout:baseLayout};host.postMessage({cmd:'save',name,data:await blob.text()});return
   }else{download(blob,'application/json',name);toast('已请求下载，请确认工程文件已写入');return}
-  if(doc===base){dirty=false;refresh()}toast('工程已保存')
+  if(doc===base&&spaceSignature===baseLayout){dirty=false;refresh()}toast('工程已保存')
  }catch(e){if(e.name!=='AbortError')toast('未能保存，请选择可写入位置')}
 };
 function savePrefs(){try{localStorage.setItem('atelier.preferences',JSON.stringify(tablet))}catch{}}
@@ -185,9 +188,9 @@ if(host)host.addEventListener('message',e=>{
  if(m.type==='pressure'){winPressure=m.value;winStamp=performance.now()}
  if(m.type==='status'){penStatus=m.text;$('tablet').title=m.text;if(tablet.driver==='wintab')toast(m.text)}
  if(m.type==='loaded'){try{loadProject(JSON.parse(m.data))}catch(err){toast(err.message)}}
- if(m.type==='saved'){if(savedStamp===doc){dirty=false;refresh()}toast('工程已写入 · '+m.name);savedStamp=null}
+ if(m.type==='saved'){if(savedStamp?.doc===doc&&savedStamp.layout===spaceSignature){dirty=false;refresh()}toast('工程已写入 · '+m.name);savedStamp=null}
  if(m.type==='error')toast(m.text)
 });
 window.addEventListener('beforeunload',e=>{if(dirty&&!host){e.preventDefault();e.returnValue=''}});
-bootWorkspace();resize();loadProject(doc);chooseTool('land');new ResizeObserver(resize).observe(stage);
+bootToolbar();bootHelp();bootWorkspace();resize();loadProject(doc,false,true);chooseTool('land');new ResizeObserver(resize).observe(stage);
 if(host){host.postMessage({cmd:'driver',value:tablet.driver});host.postMessage({cmd:'ready'})}

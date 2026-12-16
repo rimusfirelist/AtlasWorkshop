@@ -43,6 +43,8 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
   c.fillStyle=color;c.fillText(msg,0,0);c.restore()
  }
  function mark(x,y,k,r,color){
+  const spec=symbolFor(k);
+  if(spec?.d&&(spec.key.startsWith('u_')||!['city','capital','dot','port','peak','ruin','star'].includes(k)))return mapSign(c,svg,out,x,y,spec,r,color);
   let unit={port:'M0 -1V1M-.6 -.35H.6M-1 .2Q0 1.7 1 .2',peak:'M0 -1L1 .8H-1Z',ruin:'M-1 .1V-1H.15M.6 -1H1V.45M1 .8V1H-1V.52M-.45 .4H0V-.46',star:'M0 -1.4L.36 -.4L1.4 0L.36 .38L0 1.4L-.4 .4L-1.4 0L-.4 -.4Z'}[k];
   if(unit){
    const d=unit.replace(/(-?(?:\d*\.)?\d+)\s+(-?(?:\d*\.)?\d+)/g,(_,a,b)=>pt(x+a*r,y+b*r).join(' ')).replace(/([HV])(-?(?:\d*\.)?\d+)/g,(_,s,n)=>s+round((s==='H'?x:y)+n*r));
@@ -54,18 +56,28 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
  function near(f){if(f.rings)return f.rings.length&&overlaps(bounds(f.rings),box);if(f.pts)return overlaps(expand(bounds(f.pts),f.r||3),box);
   return f.x===undefined||overlaps(expand([f.x,f.y,f.x,f.y],(f.size||9)*10),box)}
  function font(z,low=10,high=23){return clamp(z*t,low,high)*ratio}
- const base=doc.rings,inside=reg(scope),rs=currentRegions(),primary=inside&&focusMode?inside.rings:base;
+ const base=doc.rings,inside=reg(scope),rs=currentRegions(),primary=inside?inside.rings:base;
  const size=doc.km,fill=inside?inside.color:doc.land;
  if(svg)out.push('<rect width="100%" height="100%" fill="'+doc.sea+'"/><g transform="translate('+dx+' '+dy+') scale('+t+')">');
  else{c.save();c.fillStyle=doc.sea;c.fillRect(0,0,w,h);c.translate(dx,dy);c.scale(t,t);c.lineCap=c.lineJoin='round'}
  let list=doc.layers.slice().reverse().filter(l=>l.visible);
  const layers=new Map(list.map(l=>[l.id,l]));
- const eligible=f=>!(inside&&f.worldOnly)&&!f.hide&&near(f)&&(!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary))))&&(!inside||f.x==null||contains(primary,[f.x,f.y]));
+ const eligible=f=>!(inside&&f.worldOnly)&&!f.hide&&near(f)&&(!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary))))&&(!inside||f.path||intersectsScope(f,primary));
  const groups=groupsFor(doc.features),inView=new Map();
  const of=k=>{if(!inView.has(k))inView.set(k,(groups.get(k)||[]).filter(eligible));return inView.get(k)};
  const selectedRegion=reg(selected);
  // Reserve administrative labels before placing towns. Offsets are in screen space.
  const occupied=[],adminLabels=[];
+ // Text may overhang open water. Avoid neighbouring land without slicing glyphs at the coastline.
+ const probe=inside?memo(primary,'labelProbe',()=>document.createElement('canvas').getContext('2d')):null;
+ const inLand=(rs,x,y)=>probe.isPointInPath(memo(rs,'p'+level,()=>new Path2D(polygonD(rs,level))),x,y,'evenodd');
+ function crossesNeighbour(rect){
+  if(!inside)return false;
+  const [x,y,r,b]=rect;
+  for(let a of [x,(x+r)/2,r])for(let v of [y,(y+b)/2,b])
+   if(!inLand(primary,a,v)&&inLand(base,a,v))return true;
+  return false
+ }
  function labelBox(x,y,msg,size,align='middle'){
   const half=Array.from(String(msg)).reduce((n,ch)=>n+(/^[ -~]$/.test(ch)?.59:1),0)*size*.53;
   const cx=x+(align==='start'?half:align==='end'?-half:0);
@@ -79,11 +91,11 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
    [[0,0],[0,-1.28],[0,1.28],[1.3,0],[-1.3,0],[0,-2.55],[0,2.55]];
   let first;
   for(let [a,b,align='middle'] of shifts){
-   const xx=x+a*size,yy=y+b*size,rect=expand(labelBox(xx,yy,msg,size,align),(style?.pad||0)*ratio);if(!first)first=[xx,yy,align,rect];
+   const xx=x+a*size,yy=y+b*size,rect=expand(labelBox(xx,yy,msg,size,align),(style?.pad||0)*ratio);if(crossesNeighbour(rect))continue;if(!first)first=[xx,yy,align,rect];
    if(doc.declutter!==false&&occupied.some(r=>overlaps(r,rect)))continue;
    occupied.push(rect);draw(xx,yy,align);return
   }
-  if(forced){occupied.push(first[3]);draw(...first)}
+  if(forced&&first){occupied.push(first[3]);draw(...first)}
  }
  if(!legendOnly&&layers.has('region')&&layers.has('label')){
   for(let r of rs.filter(r=>r.rings.length&&r.x!=null&&overlaps(box,bounds(r.rings)))){
@@ -95,16 +107,19 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
  if(!legendOnly&&layers.has('label')){
   for(let l of list)for(let o of of(l.id))if(o.letter?.mode==='path'&&o.pts){
    const a=o.letter,glyphs=pathGlyphs(o,t),rects=glyphs.map(g=>expand([g.x,g.y,g.x,g.y],g.size*.66+a.pad*ratio));
+   if(inside&&(glyphs.some(g=>!inLand(primary,g.x,g.y))||rects.some(crossesNeighbour)))continue;
    if(!a.force&&doc.declutter!==false&&rects.some(b=>occupied.some(r=>overlaps(r,b))))continue;
    occupied.push(...rects);adminLabels.push({glyphs,a})
   }
  }
+ // Keep coastlines for orientation. Neighbouring land has no themes, borders or labels.
+ if(!legendOnly&&inside&&layers.has('land'))shape(base,'#ffffff','#86a5b0',.9*ratio);
  for(const l of legendOnly?[]:list){
   let k=l.id;if(k==='legend')continue;
   if(svg)out.push('<g id="'+k+'" opacity="'+l.opacity+'">');
   else{c.save();c.globalAlpha=l.opacity}
   let clampLand=['region','pattern','lake','river','ridge','border'].includes(k);
-  if(l.kind&&inside)clampLand=true;
+  if(inside&&(l.kind||k==='reference'))clampLand=true;
   if(clampLand)clip(primary);
   if(l.kind){
    for(let o of of(k)){
@@ -117,7 +132,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
      const d=lineD(o);
      if(l.style==='road'||l.style==='rail')line(d,null,l.stroke,sw+ratio*1.7,[],o);
      if(l.style==='rail')line(d,null,l.stroke,sw+ratio*5,[ratio,ratio*5],o);
-     const dash={dash:[7,4],dot:[.5,4],route:[10,4,2,4]}[l.style]?.map(n=>n*ratio)||[];
+     const dash=layerDashes(l.style,ratio);
      line(d,null,col,sw,dash,o)
     }else mark(o.x,o.y,l.icon||'city',sw,col);
     if(l.labels&&o.name&&o.letter?.mode!=='path'&&o.letter?.mode!=='off'){
@@ -166,7 +181,9 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
   if(k==='river'||k==='border'){
    for(let r of of(k)){
     const wid=Math.max((k==='border'?.78:.62)*ratio,r.width||.7),col=themeColor(r,r.color||(k==='border'?'#614759':'#2e85ae'));
-    if(r.band&&!r.canal)shape(r.band,col,null,0);else line(lineD(r),null,col,wid,r.canal?[wid*2,wid]:k==='border'&&r.role==='国界'?[5*wid,1.4*wid,wid,1.4*wid]:[],r);
+    if(!hideUI&&gesture?.k==='width'&&gesture.h.o===r)continue;
+    if(k==='river'&&!r.canal&&!r.path&&r.pts.length>1&&(r.radii||legacyFlow(r)))drawRiver(c,r,t,col,svg,out);
+    else if(r.band&&!r.canal)shape(r.band,col,null,0);else line(lineD(r),null,col,wid,r.canal?[wid*2,wid]:k==='border'&&r.role==='国界'?[5*wid,1.4*wid,wid,1.4*wid]:[],r);
     if(k==='river'&&doc.arrows&&!r.canal&&r.pts?.length>1){
      let len=0;const ps=r.pts,sz=clamp(Math.max(wid*2,4*ratio),2*ratio,8*ratio);
      for(let j=1;j<ps.length;j++){
@@ -189,8 +206,8 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
   if(k==='lake')for(let f of of(k))shape(f.rings,themeColor(f,f.color||'#99cee3'),'#3a87a8',Math.max(.54,.65*ratio));
   if(k==='marker'){
    for(let r of of(k)){
-    let a=font(r.size||7,9,17);if(t<.42&&r.icon==='city')continue;
-    mark(r.x,r.y,r.icon,a*.31,themeColor(r,r.color||'#24404a'));
+    let a=font(r.size||7,9,r.stamp?60:17);if(t<.42&&r.icon==='city')continue;
+    mark(r.x,r.y,r.icon,a*(r.stamp?.44:.31),themeColor(r,r.color||'#24404a'));
     if(t>=.57||r.icon==='capital'){
      labelAt(r.x,r.y,r.text,a,'town',(x,y,align)=>text(x,y,r.text,a,r.letter?.color||r.color,500,0,align,r.letter?.halo===false?null:undefined),r.icon==='capital'||r.custom,r.letter)
     }
@@ -204,9 +221,9 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
     let size=font(f.size,10,24),show=(x,y)=>text(x,y,f.text,size,f.letter?.color||themeColor(f,f.color),500,f.angle||0,'middle',f.letter?.halo===false?null:undefined);
     labelAt(f.x,f.y,f.text,size,'place',show,!!f.custom,f.letter|| (f.custom?{x:0,y:0,mode:'fixed'}:null))
    }
-   if(t>2.25)for(let r of of('lake'))if(r.name&&r.x!=null){
+   if(t>2.25)for(let r of of('lake'))if(r.name&&r.x!=null&&(!inside||inLand(primary,r.x,r.y))){
     let z=font(5,10,16),y=r.y;for(let q of [...rs,...of('label')])if(Math.abs(q.x-r.x)*t<65&&Math.abs(q.y-y)*t<20)y+=20*ratio;
-    text(r.x,y,r.name,z,'#186186')
+    labelAt(r.x,y,r.name,z,'place',(x,v)=>text(x,v,r.name,z,'#186186'),true)
    }
   }
   if(clampLand)end();
@@ -219,6 +236,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
   }
   end()
  }
+ if(inside&&!legendOnly)clip(primary);
  if(!hideUI&&selection.size){
   for(let o of selectionObjects()){
    if(!visibleObject(o))continue;
@@ -229,11 +247,12 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
  }
  if(!hideUI&&layers.has('region')&&selectedRegion?.parent===scope&&selectedRegion?.id!==scope&&selectedRegion?.rings?.length)shape(selectedRegion.rings,'#fff3b42e','#036455',2*ratio,[6*ratio,3*ratio]);
  let f=feature(selected);
- if(!hideUI&&f&&visibleObject(f)){
+ if(!hideUI&&f&&visibleObject(f)&&!(f.type==='river'&&(tool==='river'||tool==='width'))){
   if(f.rings)shape(f.rings,null,'#006652',2*ratio);
   else if(f.pts)line(lineD(f),null,'#0e7766',1.4*ratio,[5*ratio,3*ratio]);
   else if(f.x!=null)mark(f.x,f.y,'city',6*ratio,'#008968')
  }
+ if(inside&&!legendOnly)end();
  end();
 
  if(doc.grid?.show&&(!hideUI||doc.grid.export)){
@@ -267,7 +286,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
    for(let [i,b] of topic.bins.entries())arr.push(['color',b.color,short(i?topic.bins[i-1].limit:topic.min)+' – '+short(b.limit)])
   }
   for(let l of list)if(l.kind&&l.id!==topic?.layer&&of(l.id).length&&l.legend!==false){arr.push([l.kind==='polygon'?'color':l.kind==='line'?'vline':'vpoint',l.color,l.name,l])}
-  if(layers.has('marker'))for(let s of signs)arr.push(['mark',s,icons[s]]);
+  if(layers.has('marker'))for(let s of signs)arr.push(['mark',s,symbolFor(s)?.name,of('marker').find(f=>f.icon===s)?.color]);
   if(layers.has('border'))for(let [s,val]of new Map(of('border').filter(f=>!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary)))).map(f=>[f.role,f.color])))arr.push(['border',val,s]);
   if(layers.has('pattern'))for(let style of new Set(of('pattern').filter(f=>overlaps(bounds(f.rings),box)&&(!inside||overlaps(bounds(f.rings),bounds(primary)))).map(f=>f.style)))arr.push(['pattern',biomes[style]||'#a66830',style]);
   if(layers.has('ridge')&&of('ridge').length)arr.push(['m','#725e50','山脉']);
@@ -288,10 +307,10 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
     const d='M'+a+' '+b+'h17';
     if(['road','rail'].includes(style.style))line(d,null,style.stroke,3.8);
     if(style.style==='rail')line(d,null,style.stroke,6,[1,4]);
-    line(d,null,col,style.style==='rail'?1.3:2.3,style.style==='dash'?[5,3]:[])
+    line(d,null,col,style.style==='rail'?1.3:2.3,layerDashes(style.style,.68))
    }
    if(kind==='vpoint')mark(a+7,b,style.icon||'city',4,col);
-   if(kind==='mark')mark(a+7,b,col,4,'#214452');
+   if(kind==='mark')mark(a+7,b,col,5.6,style||'#214452');
    if(kind==='color')line('M'+a+' '+(b-5)+'h16v10h-16Z',col,'#546e79',.65);
    if(kind==='m')line('M'+a+' '+(b+3)+'l6 -8 4 5 3 -4 4 7m-11 -8l1 6',null,col,1.3);
    if(kind==='pattern')line('M'+a+' '+b+(n==='湿地'?'h16m-8 0v-5m0 5l-4 -3m4 3l4 -3':n==='旱区'?'h.1m6 0h.1m6 0h.1m-8 -4h.1m6 0h.1':'m2 1'+(surfaceMarks[n]||'h1')+'M'+(a+10)+' '+(b+1)+(surfaceMarks[n]||'h1')),null,col,1.6);

@@ -40,18 +40,11 @@ function dropdown(root,options,value,fn,title){
 function localOptions(){
  $('toolIcon').replaceChildren(svgIcon(tool));
  const bar=$('localOpts');bar.replaceChildren();
- if(Object.hasOwn(vectorKinds,tool)){
-  let opts=doc.layers.filter(l=>l.kind===tool&&l.visible&&!l.locked);
-  let selectedLayer=chooseVector(tool);
-  dropdown(bar,{...Object.fromEntries(opts.map(o=>[o.id,o.name])),'new':'＋ 新建图层…'},selectedLayer?.id||'new',v=>{
-   if(v==='new'){localOptions();return newLayerDialog(tool)}
-   activeVector=layer=v;selected='';tab='layers';refresh()
-  },'目标图层');
-  if(!opts.length)button(bar,'图层预设',()=>newLayerDialog(tool))
- }
+ drawingOptions(bar);
+ if(Object.hasOwn(vectorKinds,tool))vectorOptions(bar);
  if(tool==='split')button(bar,'定位政区',()=>{const r=reg(regionId);if(r?.rings.length)frame(around(bounds(r.rings),1.35))});
  if(['marker','label'].includes(tool)){
-  if(tool==='marker')dropdown(bar,icons,ink.icon,v=>{ink.icon=v;properties()},'标记符号');
+  if(tool==='marker')symbolOptions(bar);
   const size=el('input'),color=el('input');size.type='number';size.title='字号 px';size.min=6;size.max=120;size.value=ink.size;size.style.width='66px';
   color.title='标注颜色';color.type='color';color.value=ink.color;color.style.width='40px';
   color.onchange=()=>{ink.color=color.value;properties()};size.onchange=()=>{size.value=ink.size=clamp(+size.value,6,120);properties()};
@@ -66,12 +59,12 @@ function localOptions(){
   button(bar,'取消选择',highlightNone)
  }
  if(tool==='measure'||tool==='acreage'){
-  button(bar,'重测',()=>{vertices=[];measureFixed=false;overlay()});
+  button(bar,'重测',cancelPoints);
   if(tool==='measure')button(bar,'校准比例',calibrate)
  }
  if(tool==='elevate')terrainControls(bar);
- if(tool==='river')button(bar,'切换流向箭头',toggleArrows);
- if(tool==='legend')button(bar,'图面整饰',pageDialog)
+
+ if(tool==='legend'){button(bar,'图例符号库…',()=>openSymbols(),'action');button(bar,'图面整饰',pageDialog)}
 }
 function syncWorkbench(){
  for(let k of selection)if(!feature(k)&&!reg(k))selection.delete(k);
@@ -86,7 +79,7 @@ function syncWorkbench(){
  syncTimeline();if(!$('history').hidden)drawHistory();
  for(let k of Object.keys(paneNodes))if(k.endsWith('Panel')&&!$(k).hidden)updateSpecialPanel(k);
  if(!$('dock').hidden)renderTable();
- if(Object.hasOwn(vectorKinds,tool))localOptions()
+ if(Object.hasOwn(vectorKinds,tool)||['river','width','region','edge','split'].includes(tool))localOptions();syncPointActions()
 }
 let miniCache=null,miniView=null;
 function updateNavigator(){
@@ -97,12 +90,12 @@ function updateNavigator(){
  let ox=w/2-(x+b/2)*s,oy=h/2-(y+d/2)*s;
  miniView={ox,oy,s};c.width=w*dpr;c.height=h*dpr;
  let cx=c.getContext('2d');cx.scale(dpr,dpr);
- if(!miniCache||miniCache.w!==w||miniCache.h!==h||miniCache.rings!==doc.rings||miniCache.regions!==doc.regions||miniCache.dpr!==dpr||miniCache.sea!==doc.sea||miniCache.land!==doc.land){
+ if(!miniCache||miniCache.scope!==scope||miniCache.w!==w||miniCache.h!==h||miniCache.rings!==doc.rings||miniCache.regions!==doc.regions||miniCache.dpr!==dpr||miniCache.sea!==doc.sea||miniCache.land!==doc.land){
   let buf=el('canvas');buf.width=c.width;buf.height=c.height;
   let g=buf.getContext('2d');g.scale(dpr,dpr);g.fillStyle='#222426';g.fillRect(0,0,w,h);g.fillStyle=doc.sea;g.fillRect(ox+x*s,oy+y*s,b*s,d*s);g.translate(ox,oy);g.scale(s,s);
   const poly=(rs,col)=>{g.fillStyle=col;const p=memo(rs,'mini',()=>new Path2D(polygonD(rs,3.2)));g.fill(p,'evenodd');g.strokeStyle='#4a6679';g.lineWidth=.4/s;g.stroke(p)};
-  poly(doc.rings,doc.land);for(let r of child(''))if(!r.hide)poly(r.rings,r.color);
-  miniCache={w,h,rings:doc.rings,regions:doc.regions,sea:doc.sea,land:doc.land,dpr,buf}
+  poly(doc.rings,scope?'#ffffff':doc.land);if(scope)poly(reg(scope).rings,reg(scope).color);for(let r of child(scope))if(!r.hide)poly(r.rings,r.color);
+  miniCache={w,h,scope,rings:doc.rings,regions:doc.regions,sea:doc.sea,land:doc.land,dpr,buf}
  }
  cx.drawImage(miniCache.buf,0,0,w,h);
  const a=ox+(view.x-W/view.s/2)*s,b0=oy+(view.y-H/view.s/2)*s,ww=W/view.s*s,hh=H/view.s*s;
@@ -160,7 +153,7 @@ function newLayerDialog(kind='line'){
   const n=field(a,'名称',presets[kind][0],'text',null,{maxLength:64});
   pre.onchange=()=>n.value=presets[pre.value][0];
   note(a,'可单独设置符号、线型、线宽、填色和字段。线与面按 Enter 收笔。');
-  return()=>{if(!n.value.trim())throw Error('请输入图层名称');const [,type,opts]=presets[pre.value],l=vectorLayer(n.value.trim(),type,opts);makeLayer(l);chooseTool(type);layer=l.id;refresh()}
+  return()=>{if(!n.value.trim())throw Error('请输入图层名称');const [,type,opts]=presets[pre.value],l=vectorLayer(n.value.trim(),type,{...opts,preset:pre.value});makeLayer(l);chooseTool(type,pre.value===type?'':pre.value);layer=l.id;refresh()}
  },'创建并绘制')
 }
 function layerProperties(p,l){
@@ -177,7 +170,7 @@ function layerProperties(p,l){
    if(transportLayer(l))prop('默认 km/h','speed','number',{min:1,max:2000,step:'any'},roadSpeed[l.style]||40)
   }
  }
- if(l.kind==='point')prop('符号','icon','select',icons,'city');
+ if(l.kind==='point')prop('符号','icon','select',iconNames(),'city');
  if(l.kind==='polygon')prop('填色 %','fill','range',{min:0,max:100,step:1});
  prop(l.kind==='point'?'半径 px':'线宽 px','width','number',{min:.1,max:60,step:.1});
  prop('显示标注','labels','checkbox');prop('字号 px','font','number',{min:6,max:64,step:1},12);prop('列入图例','legend','checkbox',{},true);
@@ -192,7 +185,7 @@ function deleteLayer(l){
 $('deleteItem').onclick=()=>deleteLayer(layerBy(layer));
 $('newLayer').onclick=()=>newLayerDialog();
 $('paintchips').onclick=()=>documentDialog();
-$('snapOn').onclick=()=>{snapping=!snapping;prefs.snapEnabled=snapping;putLocal(prefKey,prefs);$('snapOn').classList.toggle('on',snapping);toast('端点与线段吸附已'+(snapping?'开启':'关闭'))};
+$('snapOn').onclick=()=>{snapping=!snapping;prefs.snapEnabled=snapping;putLocal(prefKey,prefs);$('snapOn').classList.toggle('on',snapping);if(tool==='river'){localOptions();properties()}toast('端点与线段吸附已'+(snapping?'开启':'关闭'))};
 $('gridOn').onclick=()=>change({grid:{...doc.grid,show:!doc.grid?.show}},'切换格网');
 function toggleArrows(){change({arrows:!doc.arrows},'切换河流流向')}
 function locateSelection(){
@@ -322,7 +315,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#menus')
 function commandPalette(){
  modal('查找命令',a=>{
   const search=el('input'),root=el('div','commands');search.placeholder='输入工具名称、菜单命令或快捷键';a.append(search,root);
-  const list=[...windowCommands().filter(Boolean),...Object.values(menuSpec).flat().filter(Boolean),...Object.entries(tools).map(([k,[name,key]])=>[name,key,()=>chooseTool(k)])];
+  const list=[...windowCommands().filter(Boolean),...Object.values(menuSpec).flat().filter(Boolean),['图例符号库','',()=>openSymbols()],...paletteExtras(),...Object.entries(tools).map(([k,[name,key]])=>[name,key,()=>chooseTool(k)])];
   search.oninput=()=>{root.replaceChildren();commandList(root,list.filter(row=>row.slice(0,2).join(' ').toLowerCase().includes(search.value.toLowerCase())),true)};
   search.oninput();search.onkeydown=e=>{if(e.key==='Enter')root.querySelector('button')?.click()};
   return()=>{root.querySelector('button')?.click();return false}

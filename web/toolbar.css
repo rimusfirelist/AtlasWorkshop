@@ -1,0 +1,63 @@
+#rail{width:142px;overflow:hidden}
+#columns{justify-content:space-between;flex-shrink:0;height:24px;color:var(--dim);padding:0 10px;font-size:12px;font-weight:500}
+#columns span:last-child{font:bold 16px "Segoe UI"}
+#tools{display:grid;width:100%;align-content:start;justify-content:stretch;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 5px 5px;gap:2px;min-height:0;overflow:auto;scrollbar-width:thin}
+#tools button{gap:6px;height:30px;color:var(--text);touch-action:manipulation}
+#tools button.on{border:1px solid #6385aa;background:var(--sel);box-shadow:inset 2px 0 var(--accent);color:#fff}
+#tools svg{width:18px;height:18px}
+#tools .groupTitle{display:flex;align-items:center;gap:6px;height:24px;font-size:11px;letter-spacing:.03em;margin:1px 5px 0;grid-column:1/-1;color:var(--dim)}
+.groupTitle:after{content:'';flex:1;height:1px;background:var(--edge)}
+#tools button.variants:after{content:'';border-left:5px solid transparent;border-bottom:5px solid var(--dim);position:absolute;bottom:1px;right:1px}
+#rail.compact{width:76px}#rail.compact.single{width:44px}
+#rail.compact #tools button span,#rail.compact #columns span:first-child{display:none}
+#rail.compact #columns{justify-content:center}
+#rail.compact .groupTitle{font-size:0;height:6px;margin:1px;gap:0}
+#rail.single #tools{grid-template-columns:minmax(0,1fr)}
+#railFoot{display:flex;align-items:center;gap:8px;justify-content:center;flex:none;width:100%;padding:2px;border-top:1px solid var(--edge)}
+#railFoot #paintchips{height:37px;width:43px;margin:0}
+#paintchips b{width:19px;height:19px}
+.compact #railFoot{gap:0}.single #railFoot{flex-direction:column}
+#options{min-height:39px;height:auto;padding:4px 9px;overflow:visible}
+#options #toolStrip{display:flex;flex-shrink:1;min-width:0;align-items:center;flex-wrap:wrap;gap:5px}
+#localOpts{flex-wrap:wrap;gap:5px}
+#diamVal,.quickNumber input{width:48px;text-align:center;padding:3px 1px}
+.quickNumber{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#diamVal::-webkit-inner-spin-button,.quickNumber input::-webkit-inner-spin-button{display:none}
+.inkColour{width:30px;height:23px;padding:0}
+.widthPreview{background:var(--low);border:1px solid var(--edge);border-radius:3px;padding:4px 3px;margin:3px 0 7px}
+.widthPreview svg{width:100%;height:28px}
+#options #finish{order:3}#options #cancelDrawing{order:4}
+#options #finish:disabled{color:var(--dim);background:transparent;border-color:var(--edge);opacity:1}
+#options button.on{background:var(--sel);box-shadow:inset 0 -2px var(--accent)}
+@media(max-height:845px){#tools .groupTitle{height:19px}#tools button{height:27px}#columns{height:20px}}
+@media(max-height:735px){#tools .groupTitle{height:17px}#tools button{height:26px}#tools{gap:1px}}
+@media(max-width:1380px){#options .opt,#options #localOpts{gap:4px;margin-right:0}#smooth,#diam{width:58px}#options button{padding:3px 5px}#options #toolStrip{gap:3px}.barHint{display:none}}
+@media(max-width:1210px){#toolIcon,#modeName+i,#diam,#smoothBox{display:none}#options #tablet,#options #export{font-size:0;gap:0;padding:5px}#options i{margin:0}#options select{max-width:124px}}
+@media(max-width:1050px){#options #modeName{display:none}#options #toolStrip{gap:3px}#options .quickNumber input,#options #diamVal{width:35px}#options #localOpts{gap:3px}}
+:root[data-density=touch] #tools button{min-height:36px}
+:root[data-density=compact] #tools button{height:25px}
+
+.menuHeader{padding:4px 12px 7px;margin-bottom:4px;color:var(--dim);border-bottom:1px solid var(--edge);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.helpTip{position:fixed;z-index:1000;pointer-events:none;max-width:252px;padding:9px 12px;line-height:1.6;background:var(--low);color:var(--dim);border:1px solid #646464;box-shadow:0 4px 17px #0007;border-radius:4px;overflow-wrap:anywhere}
+.helpTip strong{font-weight:600;display:flex;align-items:center;gap:18px;color:var(--text);justify-content:space-between}
+.helpTip kbd{font:12px "Segoe UI";color:var(--accent)}
+.helpTip small{display:block;font-size:11px;margin-top:5px;color:var(--accent)}
+
+#modal:has(.signLibrary){width:min(885px,96vw)}
+.signLibrary{display:flex;gap:14px;height:min(555px,68vh)}
+.signSide{flex:0 0 126px;display:flex;flex-direction:column;gap:4px;overflow:auto;padding-right:10px;border-right:1px solid var(--edge)}
+.signSide button{justify-content:flex-start;padding:7px 10px}
+.signSide .newSign{color:var(--accent);margin-top:5px}
+.signMain{display:flex;flex-direction:column;flex:1;gap:12px;min-width:0}.signMain p{margin:0;color:var(--dim)}
+.signSearch{display:flex;align-items:center;color:var(--dim);gap:14px;white-space:nowrap}.signSearch input{flex:1;padding:7px 10px}
+.signGallery{display:grid;flex:1;align-content:start;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:5px;overflow:auto;padding-right:6px}
+.signGallery button{display:flex;flex-direction:column;height:70px;padding:5px 2px;gap:7px;position:relative;background:var(--low)}
+.signGallery button.on{background:var(--sel);border-color:var(--accent)}
+.signGallery button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.signGallery button small{position:absolute;right:6px;top:3px;color:var(--accent)}
+.signGallery button svg{width:25px;height:25px}.signGallery p{grid-column:1/-1}
+.signPicker svg{height:19px;width:19px}.quickSigns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:7px 0}
+.quickSigns button{min-height:32px;padding:3px;background:var(--low)}.quickSigns svg{height:20px;width:20px}
+.sketch{display:flex;justify-content:center;margin-bottom:10px}
+.sketch canvas{background-color:white;background-image:linear-gradient(#ccdce565 1px,transparent 1px),linear-gradient(90deg,#ccdce565 1px,transparent 1px);background-size:12.5% 12.5%;width:min(200px,32vh);height:min(200px,32vh);cursor:crosshair;touch-action:none}
+@media(max-height:690px){#tools .groupTitle{font-size:0;height:5px;gap:0;margin:1px 4px}#tools button{height:25px}#railFoot{padding:0}}

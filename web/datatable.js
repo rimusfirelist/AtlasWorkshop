@@ -79,6 +79,7 @@ function invalidateAnalysis(){
  auditResults=null
 }
 function resetWorkspace(){
+ vertices=[];undoPoints=[];gesture=null;
  selection.clear();activeVector='';selectedNode=null;miniCache=null;measureFixed=false;
  tableState={l:'all',q:'',sort:'',dir:1,picked:false,where:null,start:0};auditResults=null;
  resetDocumentUI()
