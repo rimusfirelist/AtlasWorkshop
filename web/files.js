@@ -1,0 +1,154 @@
+// A project is a complete self-contained document. No user code is run on open.
+function checkDocument(o){
+ const ok=(pass)=>{if(!pass)throw Error('工程文件损坏或格式不兼容')};
+ const coord=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e7);
+ const rings=a=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length>=3&&r.every(coord));
+ ok(o.format==='AtlasWorkshop/1'&&typeof o.title==='string'&&o.km>0&&Number.isFinite(o.km)&&o.bounds?.length===4&&o.bounds.every(Number.isFinite)&&o.bounds[2]>0&&o.bounds[3]>0);
+ ok(rings(o.rings)&&Array.isArray(o.features)&&Array.isArray(o.regions));
+ const ids=new Set();
+ for(let f of [...o.regions,...o.features]){
+  ok(f.id&&typeof f.id==='string'&&!ids.has(f.id));ids.add(f.id);
+  if(f.rings)ok(rings(f.rings));if(f.band)ok(rings(f.band));
+  if(f.pts)ok(f.pts.length&&f.pts.every(coord));
+  if(f.path)ok(typeof f.path==='string'&&/^[MmZzLlHhVvCcSsQqTtAaEe0-9+.,\s-]+$/.test(f.path));
+  if(f.type==='ridge')ok(f.r>0&&Number.isFinite(f.r)&&f.pts?.length);
+  if(f.type==='lake')ok(f.rings);
+  if(f.type==='river'||f.type==='border')ok(f.path||f.pts?.length);
+  if(f.type==='river')ok(f.pts?.length&&(!f.radii||f.radii.length===f.pts.length&&f.radii.every(t=>Number.isFinite(t)&&t>0)));
+  if(f.type==='label'||f.type==='marker')ok(typeof f.text==='string');
+  if(f.type==='label'||f.type==='marker')ok(coord([f.x,f.y]));
+  if(f.type==='marker')ok(Object.hasOwn(icons,f.icon));
+ }
+ const dict=new Map(o.regions.map(r=>[r.id,r]));
+ for(let r of o.regions){
+  ok(r.rings&&typeof r.name==='string'&&!r.type);let seen=new Set();
+  while(r.parent){ok(!seen.has(r)&&dict.has(r.parent));seen.add(r);r=dict.get(r.parent)}
+ }
+ if(o.legendNotes)ok(typeof o.legendNotes==='string');
+ if(o.legendTitle)ok(typeof o.legendTitle==='string');
+ if(o.reference)ok(/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/=\s]+$/.test(o.reference.src)&&o.reference.rect.length===4&&o.reference.rect.every(Number.isFinite));
+ if(!o.layers)o.layers=defaultLayers();
+ if(!o.layers.some(t=>t.id==='pattern'))o.layers.push({id:'pattern',opacity:1,visible:true,locked:false});
+ ok(o.layers.length===Object.keys(names).length&&new Set(o.layers.map(v=>v.id)).size===o.layers.length&&o.layers.every(v=>Object.hasOwn(names,v.id)&&Number.isFinite(v.opacity)));
+ for(let f of [o,...o.regions,...o.features]){
+  for(let k of ['color','land','sea'])if(f[k]!=null)ok(/^#[0-9a-f]{6}$/i.test(f[k]));
+  for(let k of ['size','width','angle','x','y','sx','sy','r'])if(f[k]!=null)ok(Number.isFinite(f[k]));
+  if(f.type==='border')ok(f.width>0);
+ }
+ if(!o.bookmarks)o.bookmarks=[];
+ ok(o.bookmarks.every(x=>typeof x[0]==='string'&&x.slice(1,5).length===4&&x.slice(1,5).every(Number.isFinite)));
+ if(o.corner)ok(['tl','tr','bl','br'].includes(o.corner));
+ if(o.view)ok(o.view.length===4&&o.view.every(Number.isFinite)&&o.view[2]>0&&o.view[3]>0);
+ return o
+}
+let savedStamp=null,dbHandle=null,pendingAuto=0;
+function snapshot(){return {...doc,view:[view.x,view.y,W/view.s,H/view.s],focus:scope}}
+function loadProject(next,restored=false){
+ const o=checkDocument(next);clearTimeout(pendingAuto);doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;tab='regions';layer='';
+ $('search').value='';$('status').textContent=restored?'草稿已恢复，请另存':'就绪 · '+doc.features.length+' 个对象';
+ chooseTool('select');if(o.view)frame(o.view);else fit()
+}
+function guard(fn){
+ if(!dirty)return fn();
+ modal('保留当前修改',a=>{note(a,'当前地图有尚未导出的修改。继续将替换画布，请先保存需要保留的工程。');return fn},'继续替换')
+}
+function db(){
+ return dbHandle ||= new Promise((resolve,reject)=>{
+  let op=indexedDB.open('atlas-workshop',1);
+  op.onupgradeneeded=()=>op.result.createObjectStore('drafts');
+  op.onsuccess=()=>resolve(op.result);op.onerror=()=>reject(op.error)
+ })
+}
+function scheduleSave(){
+ clearTimeout(pendingAuto);
+ const stamp=++nextSave;
+ pendingAuto=setTimeout(async()=>{
+  try{
+   let base=await db();if(stamp!==nextSave)return;
+   let tx=base.transaction('drafts','readwrite');
+   tx.objectStore('drafts').put(snapshot(),'recent');
+   tx.oncomplete=()=>{if(stamp===nextSave)$('status').textContent='已暂存本机 · '+new Date().toLocaleTimeString()};
+   tx.onabort=()=>toast('暂存失败，请保存工程')
+  }catch{toast('当前环境无法暂存，请保存工程')}
+ },2000)
+}
+$('recover').onclick=async()=>{
+ try{const q=(await db()).transaction('drafts').objectStore('drafts').get('recent');
+ q.onsuccess=()=>{let o=q.result;if(!o)return toast('没有本机草稿');
+ modal('恢复自动草稿',a=>{note(a,'将打开「'+o.title+'」。当前画布会被替换，请先保存未导出的修改。');return()=>loadProject(o,true)},'恢复')}}
+ catch{toast('草稿读取失败')}
+};
+function download(data,type,name){
+ let url=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));
+ let a=el('a');a.download=name;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function titleSafe(){return doc.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,100)||'地图'}
+$('save').onclick=async()=>{
+ const base=doc,blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),name=titleSafe()+'.atlas';
+ try{
+  if(window.showSaveFilePicker&&!host){
+   let h=await showSaveFilePicker({suggestedName:name,types:[{description:'地图工程',accept:{'application/json':['.atlas']}}]});
+   let wr=await h.createWritable();await wr.write(blob);await wr.close();
+  }else if(host){
+   savedStamp=doc;host.postMessage({cmd:'save',name,data:await blob.text()});return
+  }else{download(blob,'application/json',name);toast('已请求下载，请确认工程文件已写入');return}
+  if(doc===base){dirty=false;refresh()}toast('工程已保存')
+ }catch(e){if(e.name!=='AbortError')toast('未能保存，请选择可写入位置')}
+};
+function savePrefs(){try{localStorage.setItem('atelier.preferences',JSON.stringify(tablet))}catch{}}
+try{Object.assign(tablet,JSON.parse(localStorage.getItem('atelier.preferences'))||{})}catch{}
+$('new').onclick=()=>modal('新建地图',a=>{
+ const title=field(a,'地图名称','未命名地图','text'),width=field(a,'宽度',1600,'number',null,{min:50,max:50000}),height=field(a,'高度',1100,'number',null,{min:50,max:50000}),km=field(a,'千米 / 单位',1,'number',null,{min:.0001,max:5000});
+ if(dirty)note(a,'当前有未保存的修改，创建新图会替换画布。请先保存需要的工程。');
+ return()=>{loadProject(blank(title.value,width.read(),height.read(),km.read()));chooseTool('land')}
+},'创建地图');
+$('open').onclick=()=>guard(()=>{$('choose').click()});
+async function openFile(file){
+ if(!file)return;
+ try{loadProject(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));toast('打开 · '+doc.title)}
+ catch(e){toast('无法打开此文件 · '+e.message)}
+}
+$('choose').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f)guard(()=>openFile(f))};
+$('imageFile').onchange=e=>{
+ let f=e.target.files[0];if(!f||!/^image\/(png|webp|jpeg)$/.test(f.type))return;
+ let reader=new FileReader();reader.onload=()=>{let im=new Image();im.onload=()=>{
+ let [x,y,w,h]=doc.bounds,s=Math.min(w/im.width,h/im.height);
+ change({reference:{src:reader.result,rect:[x,y,im.width*s,im.height*s]}},'添加参考图')};im.src=reader.result};reader.readAsDataURL(f);e.target.value=''
+};
+function outputScene(format,mode,pixels){
+ let a=reg(scope),[x,y,w,h]=doc.bounds;
+ let [cx,cy,width,height]=mode==='view'?[view.x,view.y,W/view.s,H/view.s]:a?.rings.length?around(bounds(a.rings)):[x+w/2,y+h/2,w,h];
+ let t=pixels/Math.max(width,height);const sw=Math.max(1,Math.round(width*t)),sh=Math.max(1,Math.round(height*t)),v={x:cx,y:cy,s:t};
+ if(format==='svg')return drawMap(null,sw,sh,v,true,true,true);
+ let b=el('canvas');b.width=sw;b.height=sh;drawMap(b.getContext('2d'),sw,sh,v,false,true,true);return b
+}
+$('export').onclick=()=>modal('导出地图',a=>{
+ let fmt=field(a,'格式','svg','select',null,{svg:'SVG 矢量图',png:'PNG 图像'}),zone=field(a,'范围','view','select',null,{view:'当前视野',all:scope?'整个选中政区':'完整世界'}),size=field(a,'长边像素',2400,'number',null,{min:400,max:6400});
+ note(a,'导出可见图层、图例与比例尺。隐藏参考图层可避免原稿一并导出。单独查看政区时，图幅仅显示本区。');
+ return()=>{
+  const type=fmt.value,name=(reg(scope)?.name||titleSafe())+'.'+type,result=outputScene(type,zone.value,size.read());
+  if(type==='svg')download(result,'image/svg+xml',name);
+  else result.toBlob(blob=>blob?download(blob,'image/png',name):toast('导出失败，请降低长边像素'))
+ }
+},'导出');
+$('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
+ note(a,'01   新建空白地图或拖入 .atlas 工程。图层面板的参考图可导入自己的手稿。B 画陆，E 挖海，P 逐点描边，W 推拉海岸。');
+ note(a,'02   R 画河，L 画湖，D 擦水系，M 画山，按住 Alt 擦山。P 也能围出湿地和旱区。工具上栏设置压感。V 选择对象后可调整属性或按 Delete 删除。');
+ note(a,'03   添加政区后按 G 涂抹，或 P 沿边闭合划入。双击或点 › 进入政区，继续添加下级。世界层显示国家，进入后显示下一级。');
+ note(a,'04   S 标符号，T 写地名，K 设置图例。I 测距。滚轮缩放，按空格拖动平移。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。');
+ note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。自动暂存保留最近一张图。工程包含导入的参考图。');
+ note(a,'手工改动海岸不会自动重新推演河流或移动城市。山带、河道和湖面按当前陆缘裁切。比例尺按平面计算。')
+ return()=>{}
+},'返回');
+if(host)host.addEventListener('message',e=>{
+ const m=e.data;
+ if(m.type==='pressure'){winPressure=m.value;winStamp=performance.now()}
+ if(m.type==='status'){penStatus=m.text;$('tablet').title=m.text;if(tablet.driver==='wintab')toast(m.text)}
+ if(m.type==='loaded'){try{loadProject(JSON.parse(m.data))}catch(err){toast(err.message)}}
+ if(m.type==='saved'){if(savedStamp===doc){dirty=false;refresh()}toast('工程已写入 · '+m.name);savedStamp=null}
+ if(m.type==='error')toast(m.text)
+});
+window.addEventListener('beforeunload',e=>{if(dirty&&!host){e.preventDefault();e.returnValue=''}});
+resize();loadProject(doc);chooseTool('land');new ResizeObserver(resize).observe(stage);
+if(host){host.postMessage({cmd:'driver',value:tablet.driver});host.postMessage({cmd:'ready'})}

@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' data: blob:;style-src 'self' 'unsafe-inline';connect-src 'self';base-uri 'none';object-src 'none'">
+<title>Atlas Workshop · 绘图室</title><link rel="stylesheet" href="studio.css">
+</head><body>
+<header>
+<div class="brand"><svg viewBox="0 0 32 32"><path d="M2 23L15 30L30 22M2 17L15 24L30 16" stroke="#81d9c2" stroke-width="2" fill="none"/><path d="M1 10L16 2L31 10L16 18Z" fill="#80dfc4"/><path d="M9 10L18 6L14 12L23 10" stroke="#123e40" fill="none" stroke-width="1.8"/></svg>ATLAS <span>WORKSHOP</span></div>
+<button id="new">新建</button><button id="open">打开</button><button id="save">保存</button><button id="recover">恢复</button>
+<i></i><button id="undo" title="撤销 Ctrl+Z">↶</button><button id="redo" title="重做 Ctrl+Shift+Z">↷</button>
+<div id="fileTitle"></div><button id="help">指南</button><button id="export" class="action">导出 ↗</button></header>
+<div id="options"><strong id="modeName"></strong><div class="opt brush"><span>笔径</span><input id="diam" type="range" min="1" max="220" value="24"><output id="diamVal"></output></div>
+<div class="opt brush"><span>平滑</span><input id="smooth" type="range" min="0" max="90" value="32"></div>
+<button id="stylus" class="brush">压感</button><select id="operation" title="区界方式"></select>
+<button id="curved">曲线</button><button id="finish" class="action">闭合</button><div id="hint"></div><button id="tablet">数位板</button></div>
+<main><nav id="tools"></nav>
+<div id="middle"><div id="crumbs"><div id="crumb"></div><select id="goto" aria-label="跳转视野"></select><button id="mark" title="收藏当前视野">☆</button><button id="fit" title="适合窗口 F">适合窗口</button></div>
+<section id="stage"><canvas id="scene"></canvas><canvas id="hud"></canvas><div id="notice"></div><div id="scale"></div><div id="pointer" hidden></div>
+</section></div>
+<aside><div class="tabs"><button data-tab="regions">政区</button><button data-tab="layers">图层</button><button data-tab="items">对象</button></div>
+<div id="searchBox"><input id="search" placeholder="查找政区、地名或图例…" type="search"></div>
+<div id="list"></div><div class="addrow"><button id="addRegion">＋ 添加政区</button><button id="isolate">进入内部 ›</button></div>
+<div id="inspector"><h3>属性</h3><div id="properties"></div></div></aside></main>
+<footer><span id="status"></span><span id="point"></span><span id="pressure"></span><meter id="meter" min="0" max="1" value="0"></meter><span id="load"></span>
+<button id="out">−</button><button id="zoom">100%</button><button id="in">＋</button></footer>
+<dialog id="modal"><h2 id="caption"></h2><div id="fields"></div><div class="buttons"><button id="cancel">取消</button><button id="accept" class="action">确定</button></div></dialog>
+<input id="choose" type="file" accept=".atlas,.json" hidden><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<script src="clipper.js"></script><script src="ridges.js"></script><script src="geometry.js"></script>
+<script src="studio.js"></script><script src="render.js"></script><script src="panels.js"></script><script src="input.js"></script><script src="files.js"></script>
+</body></html>
