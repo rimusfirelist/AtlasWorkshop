@@ -1,10 +1,12 @@
-# 工程接口 v1
+# 工程接口 v2
+
+0.2 读取 AtlasWorkshop/1 和 AtlasWorkshop/2。保存时统一写入 AtlasWorkshop/2。以下最小结构中的必要字段沿用 v1。
 
 `.atlas` 使用 UTF-8 JSON。可以在任意环境生成，再用文件选择器打开。下面是一个可直接保存为 .atlas 的例子。
 
 ```json
 {
-  "format": "AtlasWorkshop/1",
+  "format": "AtlasWorkshop/2",
   "title": "石湾",
   "bounds": [0,0,500,360],
   "km": 2,
@@ -34,7 +36,16 @@
 - features 可使用 river、ridge、lake、border、marker、label 和 pattern。河流和边界线使用 pts 和 width，河流点序由上游指向下游。可变宽笔迹另存每个点的 radii 与轮廓 band。湖泊和纹理用 rings。山脉用 pts、半径 r、相对高度 high、陡度 steep、坡向 side、随机种子 seed。符号和标签使用 x、y、text、size。标记 icon 可选 capital、city、port、ruin、star、peak、dot。
 - 参考图 reference 通过 src 内嵌 PNG、JPEG 或 WebP，rect 指定左、上、宽、高。文件中不需要绝对路径。
 
+## 扩展数据
+
+- layers 按从上到下排序。缺省时创建内置图层。创建自定义图层时保留全部内置项，并插入 id 以 v_ 开头的图层对象。kind 取 point、line 或 polygon。必备显示属性有 name、visible、locked、opacity、color、stroke、width、fill。颜色为六位十六进制，opacity 取 0 至 1，fill 取 0 至 100。线型 style 可用 solid、dash、dot、road、rail、route。图层可以定义 fields 数组，每项含 name 和 type，类型使用 number 或 text。
+- 自定义要素 type 为 vector，layerId 指向对应图层，点用 x 和 y，线用 pts，面用 rings。原始政区与内置地物也可携带 attrs 字典，值为文本、有限数字或布尔值。
+- geo 可选，包含 x、y、lon、lat。grid 包含 show、step、export。page 包含 title、subtitle、frame、north、scale。theme 保存当前字段分级，包括 layer、scope、key、title、min，以及按上限升序排列的 bins，每个元素包含 limit 和 color。
+- 使用交换数据时，一个要素的几何、名称和属性可单独导出。地理配准、图层样式、压感、图例与层级只有工程可完整保存。内置 SVG 装饰路径不参与空间运算。
+
 ## 项目模块
+
+web/spatial.js 实现平面关系、缓冲、分析检查与分区。web/editing.js 实现点线面输入和直接编辑。web/exchange.js 负责本地与地理坐标交换。web/datatable.js 管理字段、表格和专题设色。web/workbench.js 管理菜单、导航、图层面板、快捷工作区与制图命令。
 
 `web/geometry.js` 实现轮廓布尔运算、笔压轮廓和岸线变形。`web/studio.js` 管理工程版本和相机。`web/render.js` 共用屏幕、PNG 和 SVG 渲染流程。`web/input.js` 处理笔输入、擦除与行政区改隶。`web/files.js` 管理文件检查、持久化和恢复。桌面通信仅面向随程序打包的本地页面。
 

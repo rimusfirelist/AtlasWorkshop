@@ -72,11 +72,14 @@ sealed class Workspace : Form
             core.NewWindowRequested+=(_,a)=>a.Handled=true;
             core.PermissionRequested+=(_,a)=>a.State=CoreWebView2PermissionState.Deny;
             core.DownloadStarting+=(_,a)=>{
-                if(!a.ResultFilePath.EndsWith(".svg",StringComparison.OrdinalIgnoreCase)&&!a.ResultFilePath.EndsWith(".png",StringComparison.OrdinalIgnoreCase))a.Cancel=true;
+                var ext=Path.GetExtension(a.ResultFilePath).ToLowerInvariant();
+                if(ext is not (".svg" or ".png" or ".geojson" or ".csv" or ".json"))a.Cancel=true;
                 else
                 {
                     using var picker=new SaveFileDialog{FileName=Path.GetFileName(a.ResultFilePath),OverwritePrompt=true};
-                    if(picker.ShowDialog(this)==DialogResult.OK){a.ResultFilePath=picker.FileName;a.Handled=true;}else a.Cancel=true;
+                    picker.DefaultExt=ext.TrimStart('.');
+                    picker.Filter=$"{ext} (*{ext})|*{ext}";
+                    if(picker.ShowDialog(this)==DialogResult.OK&&string.Equals(Path.GetExtension(picker.FileName),ext,StringComparison.OrdinalIgnoreCase)){a.ResultFilePath=picker.FileName;a.Handled=true;}else a.Cancel=true;
                 }
             };
             core.WebMessageReceived+=OnMessage;

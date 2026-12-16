@@ -3,7 +3,7 @@ function checkDocument(o){
  const ok=(pass)=>{if(!pass)throw Error('工程文件损坏或格式不兼容')};
  const coord=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e7);
  const rings=a=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length>=3&&r.every(coord));
- ok(o.format==='AtlasWorkshop/1'&&typeof o.title==='string'&&o.km>0&&Number.isFinite(o.km)&&o.bounds?.length===4&&o.bounds.every(Number.isFinite)&&o.bounds[2]>0&&o.bounds[3]>0);
+ ok(['AtlasWorkshop/1','AtlasWorkshop/2'].includes(o.format)&&typeof o.title==='string'&&o.km>0&&Number.isFinite(o.km)&&o.bounds?.length===4&&o.bounds.every(Number.isFinite)&&o.bounds[2]>0&&o.bounds[3]>0);
  ok(rings(o.rings)&&Array.isArray(o.features)&&Array.isArray(o.regions));
  const ids=new Set();
  for(let f of [...o.regions,...o.features]){
@@ -29,24 +29,51 @@ function checkDocument(o){
  if(o.reference)ok(/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/=\s]+$/.test(o.reference.src)&&o.reference.rect.length===4&&o.reference.rect.every(Number.isFinite));
  if(!o.layers)o.layers=defaultLayers();
  if(!o.layers.some(t=>t.id==='pattern'))o.layers.push({id:'pattern',opacity:1,visible:true,locked:false});
- ok(o.layers.length===Object.keys(names).length&&new Set(o.layers.map(v=>v.id)).size===o.layers.length&&o.layers.every(v=>Object.hasOwn(names,v.id)&&Number.isFinite(v.opacity)));
+ const byId=new Map(o.layers.map(l=>[l.id,l]));
+ ok(byId.size===o.layers.length&&Object.keys(names).every(k=>byId.has(k)));
+ const hex=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+ for(let l of o.layers){
+  ok(Number.isFinite(l.opacity)&&l.opacity>=0&&l.opacity<=1);
+  if(Object.hasOwn(names,l.id))ok(!l.kind);
+  else{
+   ok(/^v_[a-zA-Z0-9_-]+$/.test(l.id)&&Object.hasOwn(vectorKinds,l.kind)&&typeof l.name==='string'&&hex(l.color)&&hex(l.stroke));
+   ok(Number.isFinite(l.width)&&l.width>0&&Number.isFinite(l.fill)&&l.fill>=0&&l.fill<=100);
+   ok(!l.icon||Object.hasOwn(icons,l.icon));ok(!l.font||Number.isFinite(l.font));
+  }
+  if(l.fields)ok(Array.isArray(l.fields)&&l.fields.every(f=>typeof f.name==='string'&&['number','text'].includes(f.type)))
+ }
+ for(let f of o.features){
+  ok(['vector','pattern','border','marker','label','ridge','lake','river'].includes(f.type));
+  if(f.type==='vector'){
+   let kind=byId.get(f.layerId)?.kind;
+   ok(kind==='point'?coord([f.x,f.y])&&!f.rings&&!f.pts:kind==='line'?f.pts?.length>=2&&!f.rings:kind==='polygon'&&f.rings?.length&&!f.pts)
+  }
+  if(f.type==='pattern')ok(f.rings?.length&&Object.hasOwn(biomes,f.style)&&(!f.spacing||Number.isFinite(f.spacing)&&f.spacing>0));
+  if(f.attrs)ok(typeof f.attrs==='object'&&!Array.isArray(f.attrs)&&Object.values(f.attrs).every(v=>typeof v==='string'||Number.isFinite(v)||typeof v==='boolean'));
+  if(f.extent)ok(f.extent.length===4&&f.extent.every(Number.isFinite))
+ }
+ if(o.theme)ok(typeof o.theme.layer==='string'&&byId.has(o.theme.layer)&&typeof o.theme.key==='string'&&typeof o.theme.title==='string'&&Number.isFinite(o.theme.min)&&Array.isArray(o.theme.bins)&&o.theme.bins.length<=10&&o.theme.bins.every(b=>Number.isFinite(b.limit)&&hex(b.color)));
+ if(o.page)ok([o.page.title,o.page.subtitle].every(t=>t==null||typeof t==='string'));
+ if(o.geo)ok(coord([o.geo.x,o.geo.y])&&coord([o.geo.lon,o.geo.lat])&&Math.abs(o.geo.lat)<90&&Math.abs(o.geo.lon)<=180);
+ if(o.grid?.step!=null)ok(Number.isFinite(o.grid.step)&&o.grid.step>=0);
  for(let f of [o,...o.regions,...o.features]){
   for(let k of ['color','land','sea'])if(f[k]!=null)ok(/^#[0-9a-f]{6}$/i.test(f[k]));
   for(let k of ['size','width','angle','x','y','sx','sy','r'])if(f[k]!=null)ok(Number.isFinite(f[k]));
   if(f.type==='border')ok(f.width>0);
+  if(f.type==='ridge')ok((f.high==null||Number.isFinite(f.high)||Array.isArray(f.high)&&f.high.length>0&&f.high.every(Number.isFinite))&&f.r>=.00001);
  }
  if(!o.bookmarks)o.bookmarks=[];
  ok(o.bookmarks.every(x=>typeof x[0]==='string'&&x.slice(1,5).length===4&&x.slice(1,5).every(Number.isFinite)));
  if(o.corner)ok(['tl','tr','bl','br'].includes(o.corner));
- if(o.view)ok(o.view.length===4&&o.view.every(Number.isFinite)&&o.view[2]>0&&o.view[3]>0);
+ if(o.view)ok(Array.isArray(o.view)&&o.view.length===4&&o.view.every(Number.isFinite)&&o.view[2]>0&&o.view[3]>0);
  return o
 }
 let savedStamp=null,dbHandle=null,pendingAuto=0;
-function snapshot(){return {...doc,view:[view.x,view.y,W/view.s,H/view.s],focus:scope}}
+function snapshot(){return {...doc,format:'AtlasWorkshop/2',view:[view.x,view.y,W/view.s,H/view.s],focus:scope}}
 function loadProject(next,restored=false){
- const o=checkDocument(next);clearTimeout(pendingAuto);doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;tab='regions';layer='';
+ const o=checkDocument(next);clearTimeout(pendingAuto);nextSave++;resetWorkspace();doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;tab='regions';layer='';
  $('search').value='';$('status').textContent=restored?'草稿已恢复，请另存':'就绪 · '+doc.features.length+' 个对象';
- chooseTool('select');if(o.view)frame(o.view);else fit()
+ chooseTool('select');if(o.view)frame(o.view);else fit();warmMetrics()
 }
 function guard(fn){
  if(!dirty)return fn();
@@ -138,6 +165,8 @@ $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
  note(a,'03   添加政区后按 G 涂抹，或 P 沿边闭合划入。双击或点 › 进入政区，继续添加下级。世界层显示国家，进入后显示下一级。');
  note(a,'04   S 标符号，T 写地名，K 设置图例。I 测距。滚轮缩放，按空格拖动平移。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。');
  note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。自动暂存保留最近一张图。工程包含导入的参考图。');
+ note(a,'06   X 沿线切分无下级的政区，起点和终点都要在虚线框外。A 直接编辑节点。拖动节点移动，单击线段插点，选中节点按 Delete 删除。Q 框选，Shift 追加。1 / 2 / 3 分别绘制点、线、面，J 绘制地表。');
+ note(a,'07   F6 打开属性表，双击单元格编辑。点击分析菜单建立缓冲区、叠加面或检查水系。U 测面积。Ctrl+K 查找命令，Tab 隐藏面板。');
  note(a,'手工改动海岸不会自动重新推演河流或移动城市。山带、河道和湖面按当前陆缘裁切。比例尺按平面计算。')
  return()=>{}
 },'返回');

@@ -15,14 +15,16 @@ function field(a,label,value,type,fn,extra={}){
 function modal(title,make,caption='确定'){
  let root=$('fields');root.replaceChildren();$('caption').textContent=title;$('accept').textContent=caption;
  const submit=make(root);$('cancel').onclick=()=>$('modal').close();
- $('accept').onclick=()=>{if(submit()!==false)$('modal').close()};
+ $('accept').onclick=()=>{try{if(submit()!==false)$('modal').close()}catch(e){let t=$('dialogError')||el('p');t.id='dialogError';t.style.color='#ffaf98';t.textContent=e.message;root.prepend(t)}};
  $('modal').showModal();
 }
 function chooseTool(k){
- tool=k;vertices=[];gesture=null;layer='';$('pointer').hidden=true;$('modeName').textContent=tools[k][0];
+ tool=k;vertices=[];gesture=null;layer='';selectedNode=null;measureFixed=false;
+ if(!['box','select','node'].includes(k))selection.clear();$('pointer').hidden=true;$('modeName').textContent=tools[k][0];
+ if(k==='split'){let r=reg(regionId);if(r?.rings.length&&!child(r.id).length){selected=r.id;frame(around(bounds(r.rings),1.35))}else toast('请选择尚未细分的政区，再按 X')}
  for(let b of $('tools').querySelectorAll('button'))b.classList.toggle('on',b.dataset.tool===k);
  for(let g of document.querySelectorAll('.brush'))g.hidden=!brushSize[k];
- $('curved').hidden=$('finish').hidden=k!=='edge';
+ $('curved').hidden=k!=='edge';$('finish').hidden=!['edge','polygon','line','acreage','measure','split'].includes(k);$('finish').textContent=['edge','polygon'].includes(k)?'闭合':'完成';
  $('hint').textContent=tools[k][3];$('diam').value=brushSize[k]||1;
  $('operation').hidden=!['region','edge','border'].includes(k);
  $('operation').replaceChildren();
@@ -30,12 +32,12 @@ function chooseTool(k){
  if(k==='edge')for(let s of ['增加陆地','切去陆地','勾画湖岸','划入政区','划出政区','湿地','旱区'])$('operation').add(new Option(s));
  if(k==='border'){for(let s of ['国界','停火线','长城'])$('operation').add(new Option(s));$('operation').value=ink.style}
  hud.style.cursor=k==='pan'?'grab':k==='select'?'default':'crosshair';
- if(['river','lake','ridge','border','label','marker','legend','land','cut','dry','warp','edge','region'].includes(k)){selected=['region','land','edge'].includes(k)?regionId:''}
+ if(['river','lake','ridge','border','label','marker','legend','land','cut','dry','warp','edge','region','biome','point','line','polygon'].includes(k)){selected=['region','land','edge'].includes(k)?regionId:''}
  if(k==='legend'){tab='layers';layer='legend'}
- settings();refresh()
+ localOptions();settings();refresh()
 }
 for(let [k,[label,key,icon]] of Object.entries(tools)){
- if(['land','river','region','measure'].includes(k))$('tools').append(el('hr'));
+ if(['land','river','region','point','measure'].includes(k))$('tools').append(el('hr'));
  let b=button($('tools'),'',()=>chooseTool(k));b.title=label+'  '+key;b.dataset.tool=k;b.setAttribute('aria-label',label);
  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon+'"/></svg>'
 }
@@ -72,14 +74,14 @@ $('addRegion').onclick=()=>modal('添加政区',a=>{
   if(parent&&!base.length){toast('上级政区还没有范围');return false}
   let rings=all.checked?child(parent).reduce((r,o)=>bool(r,o.rings,'cut'),base):[];
   const r={id:id(),name:name.value.trim(),kind:kind.value,color:color.value,parent,rings};
-  if(rings.length)[r.x,r.y]=center(bounds(rings));
+  if(rings.length)[r.x,r.y]=interiorPoint(rings);
   tab='regions';$('search').value='';scope=parent;
   change({regions:[...doc.regions,r]},'新建政区',r.id);chooseTool('region')
  }
 },'创建并绘制');
 $('isolate').onclick=()=>enter(regionId);
 function discard(o){
- if(!o||blocked(o.type||'region'))return;
+ if(!o||blocked(keyOf(o)))return;
  if(o.type){change({features:doc.features.filter(t=>t!==o)},'删除对象','');return}
  const remove=doc.regions.filter(r=>chain(r.id).includes(o));
  modal('移除政区',a=>{note(a,'将移除 '+o.name+' 及 '+(remove.length-1)+' 个下级政区。保留陆地和标记。可撤销。');return ()=>change({regions:doc.regions.filter(t=>!remove.includes(t))},'移除政区',o.parent)},'移除')
@@ -96,9 +98,11 @@ function properties(){
  const p=$('properties'),title=$('inspector').querySelector('h3');p.replaceChildren();title.textContent='属性';
  const o=active(),l=doc.layers.find(l=>l.id===layer);
  if(l){
-  title.textContent=names[layer]+' · 图层';
+  title.textContent=layerName(layer)+' · 图层';
   field(p,'不透明度',Math.round(l.opacity*100),'range',v=>setLayer(layer,{opacity:v/100}),{min:0,max:100});
+  if(l.kind)return layerProperties(p,l);
   if(layer==='legend')legendPanel(p);
+  if(layer==='label')field(p,'自动避让',doc.declutter!==false,'checkbox',v=>change({declutter:v},'切换标注避让'));
   if(layer==='river')field(p,'流向箭头',doc.arrows,'checkbox',v=>change({arrows:v},'切换河流方向'));
   if(layer==='reference'){
    button(p,'导入参考图…',()=>$('imageFile').click(),'action');
@@ -111,27 +115,41 @@ function properties(){
   if(layer==='land')mapStyle(p);
   return
  }
+ if(selection.size>1){multiProperties(p,title);return}
  if(o){
-  title.textContent=(o.type?names[o.type]:o.kind||'政区')+' · 属性';
+  title.textContent=(o.type?layerName(keyOf(o)):o.kind||'政区')+' · 属性';
   const prop=(title,k,type='text',def='',params)=>field(p,title,o[k]??def,type,v=>swap(o,{[k]:v}),params);
+  geometryProperties(p,o);
   prop('text' in o?'标注':'名称','text' in o?'text':'name');
-  if(!o.type||o.type!=='ridge')prop('颜色','color','color',o.type==='river'?'#2e85ae':o.type==='lake'?'#99cee3':'#234258');
+  if(o.type!=='ridge'&&o.type!=='vector')prop('颜色','color','color',o.type==='river'?'#2e85ae':o.type==='lake'?'#99cee3':'#234258');
   if(!o.type){
-   if(o.rings.length)note(p,'约 '+Math.round(memo(o.rings,'area',()=>area(o.rings))*doc.km**2).toLocaleString()+' km²   ·   下辖 '+child(o.id).length+' 区');
+   if(o.rings.length)note(p,'下辖 '+child(o.id).length+' 区');
    else note(p,'尚无范围。用政区笔刷或沿边描绘添加范围。');
    const row=el('div','row');p.append(row);button(row,'绘制区界',()=>{chooseTool('edge');$('operation').value='划入政区'});button(row,'单独查看',()=>enter(o.id));
+   if(o.rings.length&&!child(o.id).length)button(p,'沿线划成两个下级  X',()=>chooseTool('split'));
    prop('级别','kind');prop('治所','seat');
   }
-  if(o.type==='pattern')prop('纹理','style','select','湿地',{'湿地':'湿地','旱区':'旱区'});
+  if(o.type==='pattern'){
+   prop('纹理','style','select','湿地',biomeNames);
+   prop('纹理间距','spacing','number',5,{min:.5,max:200,step:.5})
+  }
   if(o.type==='marker')prop('图形','icon','select','city',icons);
   if(!o.type||['marker','label'].includes(o.type)){prop('字号','size','number',o.type?10:13,{min:.1,max:800,step:.5});if(o.type!=='marker')prop('旋转角','angle','number',0,{min:-180,max:180})}
   if(o.type==='ridge'){prop('山宽','r','number',8,{min:.1,max:800,step:.5});ridgeParams(p,o,(k,v)=>swap(o,{[k]:v}))}
   if(o.type==='river')prop('人工水道','canal','checkbox',false);
-  if(o.info)note(p,o.info);
+  if(o.type==='border'&&!o.path)prop('线型','role','select','国界',{'国界':'国界','长城':'长城','停火线':'停火线'});
+  if(o.type==='river'||o.type==='border')field(p,'线宽',round(o.width||1),'number',v=>{
+   if(o.radii){const k=v/o.width;swap(o,rebuildLine(o,o.pts,o.radii.map(x=>x*k)))}else swap(o,{width:v})
+  },{min:.001,max:800,step:.01});
+  attributeFields(p,o);
   prop('说明','info','textarea');
   button(p,o.type?'删除对象':'删除政区',()=>discard(o),'danger');return
  }
  title.textContent=tools[tool][0]+' · 设置';
+ if(Object.hasOwn(vectorKinds,tool)){
+  let l=chooseVector(tool);if(l)return layerProperties(p,l);note(p,'首笔会新建矢量图层。也可先挑选道路、铁路、航路等预设。');button(p,'新建图层…',()=>newLayerDialog(tool));return
+ }
+ if(tool==='biome'){note(p,'连续绘制同类地表会自动合并接触的纹理。按住 Alt 擦除。');return}
  if(tool==='ridge'){ridgeParams(p,ink,(k,v)=>ink[k]=v);note(p,'按住 Alt 直接擦除山脊。压感控制峰高和山带宽度。')}
  else if(['marker','label'].includes(tool)){
   if(tool==='marker')field(p,'图形',ink.icon,'select',v=>ink.icon=v,icons);
@@ -166,30 +184,26 @@ function panels(){
  $('isolate').disabled=!(reg(regionId)?.rings.length);
  if(tab==='layers'&&!q){
   for(let [i,l] of doc.layers.entries()){
-   const div=append(names[l.id],null,layer===l.id,Math.round(l.opacity*100)+'%');
-   div.onclick=()=>{layer=l.id;selected='';panels()};
-   const eye=button(div,l.visible?'◉':'○',()=>setLayer(l.id,{visible:!l.visible}));eye.title='显示或隐藏';div.prepend(eye);
-   button(div,l.locked?'锁':'—',()=>setLayer(l.id,{locked:!l.locked})).title='锁定编辑';
-   for(let [n,label] of [[-1,'↑'],[1,'↓']])button(div,label,()=>{
-    let a=[...doc.layers];[a[i],a[i+n]]=[a[i+n],a[i]];change({layers:a},'图层排序')
-   }).disabled=!doc.layers[i+n];
+   const div=append(layerName(l.id),l.color,layer===l.id,Math.round(l.opacity*100)+'%');
+   div.onclick=()=>{layer=l.id;if(l.kind)activeVector=l.id;selection.clear();selected='';localOptions();refresh()};
+   layerRow(div,l,i);
   }
  }else{
   if(q||tab==='regions'){
-   for(let o of (q?doc.regions.filter(z=>z.name.includes(q)):child(scope))){
+   for(let o of (q?doc.regions.filter(z=>matchesQuery(z,q)):child(scope))){
     let kids=child(o.id).length,div=append(o.name,o.color,o.id===selected,kids?kids+' 区':o.kind);
     div.onclick=()=>highlight(o,!!q);div.ondblclick=()=>enter(o.id);
     button(div,'›',()=>enter(o.id)).title='进入并隔离此政区'
    }
   }
   if(q||tab==='items'){
-   let items=doc.features.filter(f=>q?(f.text||f.name||f.role||names[f.type]).includes(q):true).slice().reverse();
+   let items=doc.features.filter(f=>q?matchesQuery(f,q):true).slice().reverse();
    let count=0;function batch(){
     let sub=items.slice(count,count+100);count+=sub.length;
     for(let f of sub){
-     let div=append(f.text||f.name||f.role||names[f.type],f.color,f.id===selected,names[f.type]);
+     let div=append(geoName(f),f.color||layerBy(keyOf(f))?.color,f.id===selected||selection.has(f.id),layerName(keyOf(f)));
      div.onclick=()=>highlight(f,!!q);div.ondblclick=()=>highlight(f,true);
-     button(div,f.hide?'○':'◉',()=>swap(f,{hide:!f.hide}))
+     iconButton(div,f.hide?'eyeOff':'eye','显示或隐藏',()=>swap(f,{hide:!f.hide}))
     }if(count<items.length){const b=button(lst,'显示更多…',()=>{b.remove();batch()})}
    }batch()
   }
@@ -200,7 +214,7 @@ function panels(){
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;layer='';$('search').value='';panels()});
 $('search').oninput=panels;
 $('search').onkeydown=e=>{if(e.key==='Enter')$('list').querySelector('.item')?.click()};
-$('goto').onchange=e=>{let b=doc.bookmarks[+e.target.value];if(!b)return;scope=b[5]||'';selected=regionId=scope;frame(b.slice(1));refresh()};
+$('goto').onchange=e=>{if(e.target.value==='')return;selection.clear();let b=doc.bookmarks[+e.target.value];if(!b)return;scope=b[5]||'';selected=regionId=scope;frame(b.slice(1));refresh()};
 $('mark').onclick=()=>modal('收藏当前视野',a=>{let t=field(a,'名称','视野 '+(doc.bookmarks.length+1),'text');return()=>change({bookmarks:[...doc.bookmarks,[t.value,view.x,view.y,W/view.s,H/view.s,scope]]},'收藏视野')});
 $('fit').onclick=fit;$('out').onclick=()=>zoomAt(1/1.35);$('in').onclick=()=>zoomAt(1.35);$('zoom').onclick=()=>zoomAt(1/view.s);
 $('undo').onclick=()=>rewind(false);$('redo').onclick=()=>rewind(true);

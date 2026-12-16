@@ -1,3 +1,5 @@
+const surfaceMarks={'湿地':'h2m-1 0v-1.6m-.55 1.6l-.55 -.85m1.68 .85l.6 -.85','旱区':'h.11','针叶林':'m0 1v-3m-1.4 2l1.4 -2.8 1.4 2.8m-2.3 -1.4l.9 -1.5 .9 1.5','阔叶林':'v1.1m0 -1.1a1.4 1.4 0 1 0 -.01 0','草原':'m-1 -1l1 1 .8 -1.5m-.8 1.5v-2','冰原':'h2m-1 -1v2m-2 1h4','沙丘':'m-1 0q1.6 -2.6 3.4 0m-1.8 -.7l1 .7'};
+function gridStep(t){let d=doc.grid?.step||0;return d>0?Math.max(d,12/t):scaleUnits(t)[0]/doc.km}
 const caches=new WeakMap(), refImages=new Map();
 function memo(item,key,build){
  let m=caches.get(item);if(!m)caches.set(item,m=new Map());
@@ -34,7 +36,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
  function shape(rs,fill,stroke,sw,dash=[]){if(!rs.length||!overlaps(bounds(rs),box))return;
  line(polygonD(rs,level),fill,stroke,sw,dash,rs,'p'+level)}
  function text(x,y,msg,size,color='#193847',weight=500,angle=0,align='middle',halo='#fffefa',pad=.19){
-  if(!msg)return;
+  if(msg==null||msg==='')return;
   if(svg){out.push('<text x="'+x+'" y="'+y+'" transform="rotate('+angle+' '+x+' '+y+')" font-size="'+size+'" text-anchor="'+align+'" dominant-baseline="central" fill="'+color+'" font-weight="'+weight+'" paint-order="stroke" stroke="'+(halo||'none')+'" stroke-width="'+size*pad+'">'+esc(msg)+'</text>');return}
   c.save();c.translate(x,y);c.rotate(angle*Math.PI/180);c.font=weight+' '+size+'px "Microsoft YaHei UI",sans-serif';c.textAlign=align==='middle'?'center':align==='start'?'left':'right';c.textBaseline='middle';c.setLineDash([]);
   if(halo){c.lineWidth=size*pad;c.strokeStyle=halo;c.strokeText(msg,0,0)}
@@ -49,7 +51,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   function circle(r,fill,col){line('M'+(x-r)+' '+y+'a'+r+' '+r+' 0 1 0 '+2*r+' 0a'+r+' '+r+' 0 1 0 '+(-2*r)+' 0',fill,col,r*.38)}
   circle(r,k==='dot'?color:'#fcfbf7',color);if(k==='capital')circle(r*.47,color,null)
  }
- function near(f){if(f.pts)return overlaps(expand(bounds(f.pts),f.r||3),box);
+ function near(f){if(f.rings)return f.rings.length&&overlaps(bounds(f.rings),box);if(f.pts)return overlaps(expand(bounds(f.pts),f.r||3),box);
   return f.x===undefined||overlaps(expand([f.x,f.y,f.x,f.y],(f.size||9)*10),box)}
  function font(z,low=10,high=23){return clamp(z*t,low,high)*ratio}
  const base=doc.rings,inside=reg(scope),rs=currentRegions(),primary=inside&&focusMode?inside.rings:base;
@@ -59,14 +61,59 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
  let list=doc.layers.slice().reverse().filter(l=>l.visible);
  const layers=new Map(list.map(l=>[l.id,l]));
  const eligible=f=>!(inside&&f.worldOnly)&&!f.hide&&near(f)&&(!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary))))&&(!inside||f.x==null||contains(primary,[f.x,f.y]));
- const of=k=>doc.features.filter(f=>f.type===k&&eligible(f));
+ const groups=groupsFor(doc.features),inView=new Map();
+ const of=k=>{if(!inView.has(k))inView.set(k,(groups.get(k)||[]).filter(eligible));return inView.get(k)};
  const selectedRegion=reg(selected);
+ // Reserve administrative labels before placing towns. Offsets are in screen space.
+ const occupied=[],adminLabels=[];
+ function labelBox(x,y,msg,size,align='middle'){
+  const half=Array.from(String(msg)).reduce((n,ch)=>n+(/^[ -~]$/.test(ch)?.59:1),0)*size*.53;
+  const cx=x+(align==='start'?half:align==='end'?-half:0);
+  return [cx-half-1.7*ratio,y-size*.66,cx+half+1.7*ratio,y+size*.66]
+ }
+ function labelAt(x,y,msg,size,mode,draw,forced=false){
+  if(!msg||!Number.isFinite(x)||!Number.isFinite(y))return;
+  const shifts=mode==='town'?[[.56,0,'start'],[-.56,0,'end'],[0,1.34],[0,-1.34],[.6,1.3,'start'],[-.6,-1.3,'end']]:
+   [[0,0],[0,-1.28],[0,1.28],[1.3,0],[-1.3,0],[0,-2.55],[0,2.55]];
+  let first;
+  for(let [a,b,align='middle'] of shifts){
+   const xx=x+a*size,yy=y+b*size,rect=labelBox(xx,yy,msg,size,align);if(!first)first=[xx,yy,align,rect];
+   if(doc.declutter!==false&&occupied.some(r=>overlaps(r,rect)))continue;
+   occupied.push(rect);draw(xx,yy,align);return
+  }
+  if(forced){occupied.push(first[3]);draw(...first)}
+ }
+ if(layers.has('region')&&layers.has('label')){
+  for(let r of rs.filter(r=>r.rings.length&&r.x!=null&&overlaps(box,bounds(r.rings)))){
+   const b=bounds(r.rings);
+   let fs=font(r.size||clamp(Math.sqrt((b[2]-b[0])*(b[3]-b[1]))*.065,8,28),10,25);
+   labelAt(r.x,r.y,r.name,fs,'region',(x,y)=>adminLabels.push({x,y,r,fs}),true)
+  }
+ }
  for(const l of list){
   let k=l.id;if(k==='legend')continue;
   if(svg)out.push('<g id="'+k+'" opacity="'+l.opacity+'">');
   else{c.save();c.globalAlpha=l.opacity}
   let clampLand=['region','pattern','lake','river','ridge','border'].includes(k);
+  if(l.kind&&inside)clampLand=true;
   if(clampLand)clip(primary);
+  if(l.kind){
+   for(let o of of(k)){
+    let col=themeColor(o,o.color||l.color),sw=(o.width||l.width)*ratio;
+    if(o.rings)shape(o.rings,col+Math.round(l.fill*2.55).toString(16).padStart(2,'0'),l.stroke,sw);
+    else if(o.pts){
+     const d=lineD(o);
+     if(l.style==='road'||l.style==='rail')line(d,null,l.stroke,sw+ratio*1.7,[],o);
+     if(l.style==='rail')line(d,null,l.stroke,sw+ratio*5,[ratio,ratio*5],o);
+     const dash={dash:[7,4],dot:[.5,4],route:[10,4,2,4]}[l.style]?.map(n=>n*ratio)||[];
+     line(d,null,col,sw,dash,o)
+    }else mark(o.x,o.y,l.icon||'city',sw,col);
+    if(l.labels&&o.name){
+     let [x,y]=o.pts?o.pts[Math.floor(o.pts.length/2)]:locOf(o);
+     text(x,y-(o.rings?0:sw+9*ratio),o.name,(l.font||12)*ratio,l.stroke,500,o.angle||0)
+    }
+   }
+  }
   if(k==='reference'&&doc.reference){
    const ref=doc.reference,[x,y,r,b]=ref.rect;
    if(svg)out.push('<image href="'+ref.src+'" x="'+x+'" y="'+y+'" width="'+r+'" height="'+b+'" preserveAspectRatio="none"/>');
@@ -77,15 +124,15 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   }
   if(k==='land')shape(primary,fill,'#6893a2',clamp(t*.85,.85,2.6)*ratio);
   if(k==='region'){
-   for(let r of rs)shape(r.rings,r.color,'#445269',clamp(t*.5,.62,2.1)*ratio);
+   for(let r of rs)shape(r.rings,themeColor(r,r.color),'#445269',clamp(t*.5,.62,2.1)*ratio);
   }
   if(k==='pattern')for(let f of of(k)){
-   const wet=f.style==='湿地',col=f.color||(wet?'#468579':'#a66830');
-   const box=bounds(f.rings),step=Math.max(wet?4:3,Math.sqrt((box[2]-box[0])*(box[3]-box[1])/11000));
+   const wet=f.style==='湿地',col=f.color||biomes[f.style]||'#a66830';
+   const box=bounds(f.rings),step=Math.max((f.spacing||(['湿地','旱区'].includes(f.style)?wet?4:3:6)), Math.sqrt((box[2]-box[0])*(box[3]-box[1])/11000));
    const d=memo(f,'texture',()=>{
     let data='',row=0;for(let y=box[1];y<box[3];y+=step*.84){
      for(let x=box[0]+(row%2)*step*.5;x<box[2];x+=step){
-      data+='M'+round(x)+' '+round(y)+(wet?'h2m-1 0v-1.6m-.55 1.6l-.55 -.85m1.68 .85l.6 -.85':'h.11')
+      data+='M'+round(x)+' '+round(y)+(surfaceMarks[f.style]||'h.11')
      }row++
     }return data
    });
@@ -99,8 +146,8 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   }
   if(k==='river'||k==='border'){
    for(let r of of(k)){
-    const wid=Math.max((k==='border'?.78:.62)*ratio,r.width||.7),col=r.color||(k==='border'?'#614759':'#2e85ae');
-    if(r.band)shape(r.band,col,null,0);else line(lineD(r),null,col,wid,r.canal?[wid*2,wid]:k==='border'&&r.role==='国界'?[5*wid,1.4*wid,wid,1.4*wid]:[],r);
+    const wid=Math.max((k==='border'?.78:.62)*ratio,r.width||.7),col=themeColor(r,r.color||(k==='border'?'#614759':'#2e85ae'));
+    if(r.band&&!r.canal)shape(r.band,col,null,0);else line(lineD(r),null,col,wid,r.canal?[wid*2,wid]:k==='border'&&r.role==='国界'?[5*wid,1.4*wid,wid,1.4*wid]:[],r);
     if(k==='river'&&doc.arrows&&!r.canal&&r.pts?.length>1){
      let len=0;const ps=r.pts,sz=clamp(Math.max(wid*2,4*ratio),2*ratio,8*ratio);
      for(let j=1;j<ps.length;j++){
@@ -112,7 +159,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
       line('M'+pt(x+u,y+v)+'L'+pt(x-u*.72+v*.7,y-v*.72-u*.7)+' '+pt(x-u*.72-v*.7,y-v*.72+u*.7)+'Z','#075a7a',null);len=-85*ratio
      }
     }
-    if(!r.path&&k==='border'&&r.role!=='国界'){
+    if(!r.path&&k==='border'&&r.role&&r.role!=='国界'){
      let step=wid*6,len=0,ps=r.pts;
      for(let i=1;i<ps.length;i++){const a=ps[i-1],b=ps[i],d=distance(a,b);if(!d)continue;
       while(len<d){const x=a[0]+len/d*(b[0]-a[0]),y=a[1]+len/d*(b[1]-a[1]),z=wid*1.4;
@@ -120,22 +167,24 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
     }
    }
   }
-  if(k==='lake')for(let f of of(k))shape(f.rings,f.color||'#99cee3','#3a87a8',Math.max(.54,.65*ratio));
+  if(k==='lake')for(let f of of(k))shape(f.rings,themeColor(f,f.color||'#99cee3'),'#3a87a8',Math.max(.54,.65*ratio));
   if(k==='marker'){
    for(let r of of(k)){
     let a=font(r.size||7,9,17);if(t<.42&&r.icon==='city')continue;
-    mark(r.x,r.y,r.icon,a*.31,r.color||'#24404a');
+    mark(r.x,r.y,r.icon,a*.31,themeColor(r,r.color||'#24404a'));
     if(t>=.57||r.icon==='capital'){
-     let dy=rs.some(q=>Math.abs(q.x-r.x)*t<50&&Math.abs(q.y-r.y)*t<17)?a*1.5:0;
-     text(r.x+a*.52,r.y+dy,r.text,a,r.color,500,0,'start')
+     labelAt(r.x,r.y,r.text,a,'town',(x,y,align)=>text(x,y,r.text,a,r.color,500,0,align),r.icon==='capital'||r.custom)
     }
    }
    for(let r of rs)if(r.seat&&Number.isFinite(r.sx)&&t>.55){
-    if(!of('marker').some(f=>f.text===r.seat)){mark(r.sx,r.sy,'city',font(2.2,2.5,5),'#344652');text(r.sx+5*ratio,r.sy,r.seat,font(6,9,14),'#243645',400,0,'start')}
+    if(!of('marker').some(f=>f.text===r.seat)){mark(r.sx,r.sy,'city',font(2.2,2.5,5),'#344652');const fs=font(6,9,14);labelAt(r.sx,r.sy,r.seat,fs,'town',(x,y,align)=>text(x,y,r.seat,fs,'#243645',400,0,align))}
    }
   }
   if(k==='label'){
-   for(let f of of('label'))if(f.size*t>=6.8||f.custom||f.size>=11&&t>.45)text(f.x,f.y,f.text,font(f.size,10,24),f.color,500,f.angle||0);
+   for(let f of of('label'))if(f.size*t>=6.8||f.custom||f.size>=11&&t>.45){
+    let size=font(f.size,10,24),show=(x,y)=>text(x,y,f.text,size,themeColor(f,f.color),500,f.angle||0);
+    if(f.custom)show(f.x,f.y);else labelAt(f.x,f.y,f.text,size,'place',show)
+   }
    if(t>2.25)for(let r of of('lake'))if(r.name&&r.x!=null){
     let z=font(5,10,16),y=r.y;for(let q of [...rs,...of('label')])if(Math.abs(q.x-r.x)*t<65&&Math.abs(q.y-y)*t<20)y+=20*ratio;
     text(r.x,y,r.name,z,'#186186')
@@ -144,35 +193,63 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   if(clampLand)end();
   if(k==='label'&&layers.has('region')){
    if(inside&&!rs.length)text(inside.x,inside.y,inside.name,font(14,12,21),'#183e4b',700);
-   for(let r of rs)if(r.rings.length&&r.x!=null){
-    const b=bounds(r.rings);if(!overlaps(box,b))continue;
-    let fs=font(r.size||clamp(Math.sqrt((b[2]-b[0])*(b[3]-b[1]))*.065,8,28),10,25);
-    let yy=r.y;
-    if(!r.size&&r.name.length>6&&rs.some(q=>q!==r&&Math.abs(q.x-r.x)*t<80&&Math.abs(q.y-r.y)*t<18))yy-=18*ratio;
-    text(r.x,yy,r.name,fs,'#183e4b',700,r.angle||0,'middle','#fffdf6',.25)
-   }
+   for(let {x,y,r,fs} of adminLabels)text(x,y,r.name,fs,'#183e4b',700,r.angle||0,'middle','#fffdf6',.25)
   }
   end()
  }
- if(!hideUI&&selectedRegion?.id!==scope&&selectedRegion?.rings?.length)shape(selectedRegion.rings,'#fff3b42e','#036455',2*ratio,[6*ratio,3*ratio]);
+ if(!hideUI&&selection.size){
+  for(let o of selectionObjects()){
+   if(!visibleObject(o))continue;
+   if(o.rings)shape(o.rings,'#4691ff26','#1667db',1.8*ratio);
+   else if(o.pts)line(lineD(o),null,'#146de1',2*ratio,[],o);
+   else if(pointObject(o))mark(o.x,o.y,'city',6*ratio,'#146de1')
+  }
+ }
+ if(!hideUI&&layers.has('region')&&selectedRegion?.parent===scope&&selectedRegion?.id!==scope&&selectedRegion?.rings?.length)shape(selectedRegion.rings,'#fff3b42e','#036455',2*ratio,[6*ratio,3*ratio]);
  let f=feature(selected);
- if(!hideUI&&f){
+ if(!hideUI&&f&&visibleObject(f)){
   if(f.rings)shape(f.rings,null,'#006652',2*ratio);
   else if(f.pts)line(lineD(f),null,'#0e7766',1.4*ratio,[5*ratio,3*ratio]);
   else if(f.x!=null)mark(f.x,f.y,'city',6*ratio,'#008968')
  }
  end();
 
+ if(doc.grid?.show&&(!hideUI||doc.grid.export)){
+  let step=gridStep(t),x0=Math.ceil(box[0]/step),y0=Math.ceil(box[1]/step);
+  for(let i=x0;i*step<box[2]&&i<x0+500;i++){
+   let x=dx+i*step*t;
+   line('M'+x+' 0V'+h,null,'#273e544d',.7,[4,3]);
+   text(x+3,12,round(i*step),10,'#35516b',500,0,'start','#ffffffcb')
+  }
+  for(let j=y0;j*step<box[3]&&j<y0+500;j++){
+   let y=dy+j*step*t;
+   line('M0 '+y+'H'+w,null,'#273e544d',.7,[4,3]);
+   text(5,y-7,String(round(j*step)),10,'#35516b',500,0,'start','#ffffffcb')
+  }
+ }
+ if(doc.page?.frame)line('M8 8H'+(w-8)+'V'+(h-8)+'H8Z',null,'#344b5a',1);
+ if(doc.page?.title){
+  text(w/2,29,doc.page.title,clamp(w/54,15,27),'#1d384c',700);
+  text(w/2,55,doc.page.subtitle,12,'#345568')
+ }
  if(layers.has('legend')&&doc.legend){
+  begin();const legendOpacity=layers.get('legend').opacity;
+  if(svg)out.push('<g opacity="'+legendOpacity+'">');else c.globalAlpha=legendOpacity;
   const corner=doc.corner||'bl',compact=w<700||h<530,sw=compact?138:184;
   let signs=[...new Set(of('marker').filter(f=>!inside||contains(primary,[f.x,f.y])).map(f=>f.icon))];
-  let arr=[];
+  let arr=[];const topic=getTheme();
+  if(topic&&layers.has(topic.layer)){
+   arr.push(['note','',layerName(topic.layer)+' · '+topic.title]);
+   const short=n=>Math.abs(n)>=10000?nice(n/10000,2)+'万':nice(n,2);
+   for(let [i,b] of topic.bins.entries())arr.push(['color',b.color,short(i?topic.bins[i-1].limit:topic.min)+' – '+short(b.limit)])
+  }
+  for(let l of list)if(l.kind&&l.id!==topic?.layer&&of(l.id).length&&l.legend!==false){arr.push([l.kind==='polygon'?'color':l.kind==='line'?'vline':'vpoint',l.color,l.name])}
   if(layers.has('marker'))for(let s of signs)arr.push(['mark',s,icons[s]]);
   if(layers.has('border'))for(let [s,val]of new Map(of('border').filter(f=>!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary)))).map(f=>[f.role,f.color])))arr.push(['border',val,s]);
-  if(layers.has('pattern'))for(let style of new Set(of('pattern').filter(f=>overlaps(bounds(f.rings),box)&&(!inside||overlaps(bounds(f.rings),bounds(primary)))).map(f=>f.style)))arr.push(['pattern',style==='湿地'?'#468579':'#a66830',style]);
+  if(layers.has('pattern'))for(let style of new Set(of('pattern').filter(f=>overlaps(bounds(f.rings),box)&&(!inside||overlaps(bounds(f.rings),bounds(primary)))).map(f=>f.style)))arr.push(['pattern',biomes[style]||'#a66830',style]);
   if(layers.has('ridge')&&of('ridge').length)arr.push(['m','#725e50','山脉']);
   if((layers.has('river')&&of('river').length)||(layers.has('lake')&&of('lake').length))arr.push(['r','#2684ac','河流与湖泊']);
-  if(doc.swatches&&layers.has('region'))for(let r of rs)arr.push(['color',r.color,r.name]);
+  if(doc.swatches&&layers.has('region'))for(let r of rs)arr.push(['color',themeColor(r,r.color),r.name]);
   if(doc.legendNotes)for(let n of doc.legendNotes.split('\n').filter(Boolean))arr.push(['note','',n]);
   let cap=Math.max(1,Math.floor((h*.72-45)/19)),count=Math.min(cap,arr.length),cols=Math.max(1,Math.min(Math.floor((w-30)/sw),Math.ceil(arr.length/cap)));
   let bh=41+count*19,bw=sw*cols,x=corner.endsWith('l')?16:w-bw-16,y=corner.startsWith('t')?15:h-bh-18;
@@ -180,19 +257,23 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   text(x+12,y+18,(doc.legendTitle||'图例').slice(0,Math.floor(bw/14)-1),13,'#183949',700,0,'start',null);
   for(const [i,[kind,col,n]]of arr.slice(0,cap*cols).entries()){
    const a=x+15+Math.floor(i/cap)*sw,b=y+42+(i%cap)*19;
+   if(kind==='vline')line('M'+a+' '+b+'h17',null,col,2.5);
+   if(kind==='vpoint')mark(a+7,b,'city',4,col);
    if(kind==='mark')mark(a+7,b,col,4,'#214452');
    if(kind==='color')line('M'+a+' '+(b-5)+'h16v10h-16Z',col,'#546e79',.65);
    if(kind==='m')line('M'+a+' '+(b+3)+'l6 -8 4 5 3 -4 4 7m-11 -8l1 6',null,col,1.3);
-   if(kind==='pattern')line('M'+a+' '+b+(n==='湿地'?'h16m-8 0v-5m0 5l-4 -3m4 3l4 -3':'h.1m6 0h.1m6 0h.1m-8 -4h.1m6 0h.1'),null,col,1.6);
+   if(kind==='pattern')line('M'+a+' '+b+(n==='湿地'?'h16m-8 0v-5m0 5l-4 -3m4 3l4 -3':n==='旱区'?'h.1m6 0h.1m6 0h.1m-8 -4h.1m6 0h.1':'m2 1'+(surfaceMarks[n]||'h1')+'M'+(a+10)+' '+(b+1)+(surfaceMarks[n]||'h1')),null,col,1.6);
    if(kind==='r')line('M'+a+' '+b+'q4 -5 8 0t9 0',null,col,2);
    if(kind==='border')line('M'+a+' '+b+'h18'+(n==='停火线'?'m-13 -3l6 6m0 -6l-6 6':n==='长城'?'m-14 0v-4h4v4':''),null,col,1.35,n==='国界'?[6,2,2,2]:[]);
-   text(a+(kind==='note'?0:27),b,(n||'').slice(0,Math.floor((sw-40)/11)),11,'#273947',500,0,'start',null)
+   text(a+(kind==='note'?0:27),b,(n||'').slice(0,30),Math.min(11,(sw-30)/Math.max(1,Array.from(n||'').reduce((v,c)=>v+(/^[ -~]$/.test(c)?.56:1),0))),'#273947',500,0,'start',null)
   }
+  if(svg)out.push('</g>');end()
  }
- if(!doc.corner?.includes('tr')){
-  text(w-37,28,'N',13,'#1b4250',700);line('M'+(w-37)+' 39l-8 34 8 -8 8 8Z','#244859','#fafafa',.9)
+ if(doc.page?.north!==false){
+  const northX=doc.corner==='tr'&&doc.legend&&layers.has('legend')?37:w-37;
+  text(northX,28,'N',13,'#1b4250',700);line('M'+northX+' 39l-8 34 8 -8 8 8Z','#244859','#fafafa',.9)
  }
- if(hideUI){
+ if(hideUI&&doc.page?.scale!==false){
   let [n,len]=scaleUnits(t),x=doc.corner==='br'?18:w-len-30;
   line('M'+x+' '+(h-28)+'v6h'+len+'v-6',null,'#1a3e47',2);
   text(x+len/2,h-40,n+' km',12,'#183d45')
@@ -208,5 +289,8 @@ function paint(){
  const st=performance.now();canvas.style.transform='';ctx.setTransform(dpr,0,0,dpr,0,0);drawMap(ctx,W,H,view);actual={...view};
  let [n,len]=scaleUnits(view.s);
  $('scale').innerHTML=n+' km<i style="width:'+len+'px"></i>';$('scale').style.right=doc.corner==='br'?'auto':'18px';$('scale').style.left=doc.corner==='br'?'18px':'auto';
+ $('scale').hidden=doc.page?.scale===false;
+ $('docZoom').textContent=' @ '+nice(view.s*100,1)+'%';
+ updateNavigator();
  $('load').textContent=Math.round(performance.now()-st)+' ms';$('zoom').textContent=+(view.s*100).toFixed(1)+'%';
 }
