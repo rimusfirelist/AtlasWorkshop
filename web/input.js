@@ -109,6 +109,7 @@ function closeOutline(){
 $('finish').onclick=completeDrawing;
 function commitStroke(g){
  let {pts,radii,k}=g;
+ if(k==='elevate')return sculptGrid(doc.dem,g);
  if(k==='warp'){
   if(blocked('land')||blocked('region'))return;
   let start=pts[0],end=pts.at(-1),r=Math.max(...radii);
@@ -128,7 +129,10 @@ function commitStroke(g){
 }
 function overlay(){
  const c=hctx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
- drawRulers(c);drawEditing(c);
+ showTrip(c);drawRulers(c);drawEditing(c);
+ if(tool==='pour'&&terrainUI.probe){
+  c.save();c.beginPath();c.arc(...screen(...terrainUI.probe),6,0,7);c.fillStyle='#ef683d';c.strokeStyle='white';c.lineWidth=2;c.fill();c.stroke();c.restore()
+ }
  if(vertices.length){
   let r=cursor&&!measureFixed?vertices.concat([cursor]):vertices;
   c.beginPath();for(let q of (tool==='edge'&&smoothEdge?soften(2,r,true):r))c.lineTo(...screen(...q));
@@ -155,7 +159,7 @@ function dot(e){
  const p=sample(e);cursor=p;let [x,y]=screen(...p);
  const pen=e.pointerType==='pen',v=readPressure(e);
  $('meter').value=e.buttons?v:0;$('pressure').textContent=(pen?'笔':tablet.driver==='wintab'?'WinTab':'指针')+' '+Math.round((e.buttons?v:0)*100)+'%';
- $('point').textContent=coordReadout(p);
+ const z=doc.dem?.z[cellAt(doc.dem,p)];$('point').textContent=coordReadout(p)+(z==null?'':' · '+nice(z)+' m');
  let k=gesture?.k||tool,r=radius(e,k)*view.s,b=$('pointer');b.hidden=!brushSize[k]||space;
  b.style.left=x+'px';b.style.top=y+'px';b.style.width=b.style.height=Math.max(3,(e.buttons?r*2:brushSize[k]||0))+'px'
 }
@@ -170,8 +174,11 @@ hud.oncontextmenu=e=>e.preventDefault();
 hud.onpointerdown=e=>{
  if(gesture)return;
  const p=sample(e);let k=space||e.button===1||e.button===2||e.pointerType==='touch'?'pan':tool;
- if(e.pointerType==='pen'&&(e.button===5||e.buttons===32))k=['river','lake'].includes(tool)?'dry':tool==='ridge'?'unridge':'cut';
+ if(e.pointerType==='pen'&&(e.button===5||e.buttons===32))k=['river','lake'].includes(tool)?'dry':tool==='ridge'?'unridge':tool==='elevate'?'elevate':'cut';
  dot(e);document.activeElement?.blur();
+ if(epochUI.playing){resetTimeline();syncTimeline()}
+ if(k!=='pan'&&!$('compareBar').hidden&&e.clientX-stage.getBoundingClientRect().left<epochUI.split*W)return toast('左侧仅供对照，请在右侧编辑或关闭对照');
+ if(k!=='pan'&&moveLegend(e))return;
  if(e.altKey&&k==='ridge')k='unridge';
  if(e.altKey&&k==='biome')k='unbiome';
  if(['box','node'].includes(k))return beginEdit(k,e,p);
@@ -180,7 +187,9 @@ hud.onpointerdown=e=>{
   if(selection.has(obj.id))selection.delete(obj.id);else selection.add(obj.id);
   selected=Array.from(selection).at(-1)||'';layer='';refresh()
  }return}
- if(e.altKey&&k!=='pan'&&k!=='unridge'&&k!=='unbiome'){let r=currentRegions().find(o=>contains(o.rings,p));if(r)highlight(r);else{regionId=scope;selected=scope;refresh()}return}
+ if(k==='pour')return probeWater(p,e.shiftKey);
+ if(k==='elevate'&&(!doc.dem||blocked('elevation')))return toast('先建立、显示并解锁高程');
+ if(e.altKey&&k!=='elevate'&&k!=='pan'&&k!=='unridge'&&k!=='unbiome'){let r=currentRegions().find(o=>contains(o.rings,p));if(r)highlight(r);else{regionId=scope;selected=scope;refresh()}return}
  if(['point','line','polygon','edge','measure','acreage','split'].includes(k)){drawVertex(k,e,p);return}
  if(k==='marker'||k==='label'){
   if(blocked(k))return;
@@ -193,7 +202,7 @@ hud.onpointerdown=e=>{
   });return
  }
  let object=k==='select'?pick(p):null;
- gesture={k,object,pts:[p],radii:[radius(e,k)],id:e.pointerId,x:e.clientX,y:e.clientY,start:view};
+ gesture={k,lower:e.altKey||e.button===5||e.buttons===32,object,pts:[p],radii:[radius(e,k)],id:e.pointerId,x:e.clientX,y:e.clientY,start:view};
  hud.setPointerCapture(e.pointerId);if(k==='pan')hud.style.cursor='grabbing';queueOverlay()
 };
 hud.onpointermove=e=>{
@@ -222,9 +231,9 @@ hud.onpointerup=e=>{
 hud.onpointercancel=()=>{gesture=null;overlay();requestPaint()};
 hud.onpointerleave=()=>$('pointer').hidden=true;
 hud.ondblclick=e=>{if(['line','polygon','edge','measure','acreage','split'].includes(tool))completeDrawing();else if(tool==='select'){const r=currentRegions().find(r=>contains(r.rings,sample(e)));if(r)enter(r.id)}};
-hud.onwheel=e=>{e.preventDefault();if(!gesture){let b=stage.getBoundingClientRect();zoomAt(Math.exp(-clamp(e.deltaY,-200,200)*.00195),e.clientX-b.left,e.clientY-b.top)}};
+hud.onwheel=e=>{e.preventDefault();if(!gesture){let b=stage.getBoundingClientRect();zoomAt(Math.exp(-clamp(e.deltaY*(prefs.reverse?-1:1),-200,200)*.00195),e.clientX-b.left,e.clientY-b.top)}};
 window.addEventListener('keydown',e=>{
- if($('modal').open||e.target.matches('input:not([type=range]),textarea,select,[contenteditable]'))return;
+ if(document.querySelector('dialog[open]')||e.target.matches('input:not([type=range]),textarea,select,[contenteditable]'))return;
  if(extraKeys(e))return;
  let key=e.key.toLowerCase();
  if(e.ctrlKey||e.metaKey){

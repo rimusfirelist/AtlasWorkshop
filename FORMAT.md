@@ -1,12 +1,12 @@
-# 工程接口 v2
+# 工程接口 v3
 
-0.2 读取 AtlasWorkshop/1 和 AtlasWorkshop/2。保存时统一写入 AtlasWorkshop/2。以下最小结构中的必要字段沿用 v1。
+0.3 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
 
 `.atlas` 使用 UTF-8 JSON。可以在任意环境生成，再用文件选择器打开。下面是一个可直接保存为 .atlas 的例子。
 
 ```json
 {
-  "format": "AtlasWorkshop/2",
+  "format": "AtlasWorkshop/3",
   "title": "石湾",
   "bounds": [0,0,500,360],
   "km": 2,
@@ -43,7 +43,18 @@
 - geo 可选，包含 x、y、lon、lat。grid 包含 show、step、export。page 包含 title、subtitle、frame、north、scale。theme 保存当前字段分级，包括 layer、scope、key、title、min，以及按上限升序排列的 bins，每个元素包含 limit 和 color。
 - 使用交换数据时，一个要素的几何、名称和属性可单独导出。地理配准、图层样式、压感、图例与层级只有工程可完整保存。内置 SVG 装饰路径不参与空间运算。
 
+## 第三版扩展
+
+- elevation 是内置的高程图层。老工程补充此行时不产生高程数据。dem 保存左上角 x、y，格宽 cell，列行数 nx、ny 和逐行排列的 z 数组。空值为 null，高程单位为米。source 标明导入或推演，mode 可为 shade 或 height。等高线为独立矢量线，contourStep 标明间距。自动河流保存 generated 字段 d8。
+- 交通图层的 style 可选 road、rail、route，其他线层设置 network 也可参与。图层 speed 为默认千米时速。对象 traffic 保存 speed、grade、closed、one。方向可为 both、forward、back。analysisResult 标记计算所得图层，防止重复纳入路网。
+- epochs 按 year 从小到大排序。id 必须唯一，era 指向当前年份条目，当前条目的 scene 为 null，画面数据在顶层字段。其他条目在 scene 中保留地区、海陆、图层、地物、参考图、图例标题及附注、专题和高程。reuse 数组列出保存时与当前画面共享的字段名，在加载时还原。文档坐标、图幅和版面在各年代共享。
+- sheet 的 paper 取 a4、a4p、a3、a3p。items 从后向前绘制，每个对象的位置和宽高单位为 0.25 毫米。map 的 cam 是中心 X、中心 Y、每地图单位在纸面上占用的排版单位数。root 可指向政区，era 可固定年代。legend 的 link 关联图框。text 保存文字、字级、对齐方式和颜色。
+- legendPos 保存自由图例在剩余画布宽高中的相对位置。letter.mode 可为 auto、fixed、off 或 path。点标注的 x、y 为显示像素偏移，沿线标注的 x 是中心位置百分比，y 为法向偏移。pad 为避让边距，tracking 为沿线字距。
+- 窗口、快捷布局、界面首选项和输入设备保存在本机。撤销历史、临时路线和年代对照分隔线不写入工程。
+
 ## 项目模块
+
+web/workspace.js 管理面板组与预设。web/terrain.js 管理高程和汇流。web/traffic.js 管理交通拓扑。web/epochs.js 管理年代切换与共享场景。web/lettering.js 实现标注设置、路径采样和图例拖动。web/layout.js 实现页面与多图框输出。web/example.js 定义可编辑的虚构示例。
 
 web/spatial.js 实现平面关系、缓冲、分析检查与分区。web/editing.js 实现点线面输入和直接编辑。web/exchange.js 负责本地与地理坐标交换。web/datatable.js 管理字段、表格和专题设色。web/workbench.js 管理菜单、导航、图层面板、快捷工作区与制图命令。
 

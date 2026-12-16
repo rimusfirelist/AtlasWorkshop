@@ -15,7 +15,7 @@ function polygonD(rings,detail=0){
 function lineD(f){
  return memo(f,'line',()=>f.path||'M'+f.pts.join(' '))
 }
-function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
+function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
  const clipIds=new Map();let out=[],defs=[],serial=0,t=v.s,ratio=1/t;
  const dx=w/2-v.x*t,dy=h/2-v.y*t,box=[-dx/t,-dy/t,(w-dx)/t,(h-dy)/t];
  const level=quality||svg?0:t<.75?1.1:t<1.8?.48:t<4?.18:0;
@@ -71,26 +71,35 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   const cx=x+(align==='start'?half:align==='end'?-half:0);
   return [cx-half-1.7*ratio,y-size*.66,cx+half+1.7*ratio,y+size*.66]
  }
- function labelAt(x,y,msg,size,mode,draw,forced=false){
+ function labelAt(x,y,msg,size,mode,draw,forced=false,style){
+  if(style?.mode==='off')return;
+  if(style){x+=style.x*ratio;y+=style.y*ratio;forced=style.force||style.mode==='fixed'}
   if(!msg||!Number.isFinite(x)||!Number.isFinite(y))return;
-  const shifts=mode==='town'?[[.56,0,'start'],[-.56,0,'end'],[0,1.34],[0,-1.34],[.6,1.3,'start'],[-.6,-1.3,'end']]:
+  const shifts=style?.mode==='fixed'?[[0,0]]:mode==='town'?[[.56,0,'start'],[-.56,0,'end'],[0,1.34],[0,-1.34],[.6,1.3,'start'],[-.6,-1.3,'end']]:
    [[0,0],[0,-1.28],[0,1.28],[1.3,0],[-1.3,0],[0,-2.55],[0,2.55]];
   let first;
   for(let [a,b,align='middle'] of shifts){
-   const xx=x+a*size,yy=y+b*size,rect=labelBox(xx,yy,msg,size,align);if(!first)first=[xx,yy,align,rect];
+   const xx=x+a*size,yy=y+b*size,rect=expand(labelBox(xx,yy,msg,size,align),(style?.pad||0)*ratio);if(!first)first=[xx,yy,align,rect];
    if(doc.declutter!==false&&occupied.some(r=>overlaps(r,rect)))continue;
    occupied.push(rect);draw(xx,yy,align);return
   }
   if(forced){occupied.push(first[3]);draw(...first)}
  }
- if(layers.has('region')&&layers.has('label')){
+ if(!legendOnly&&layers.has('region')&&layers.has('label')){
   for(let r of rs.filter(r=>r.rings.length&&r.x!=null&&overlaps(box,bounds(r.rings)))){
    const b=bounds(r.rings);
    let fs=font(r.size||clamp(Math.sqrt((b[2]-b[0])*(b[3]-b[1]))*.065,8,28),10,25);
-   labelAt(r.x,r.y,r.name,fs,'region',(x,y)=>adminLabels.push({x,y,r,fs}),true)
+   labelAt(r.x,r.y,r.name,fs,'region',(x,y)=>adminLabels.push({x,y,r,fs}),true,r.letter)
   }
  }
- for(const l of list){
+ if(!legendOnly&&layers.has('label')){
+  for(let l of list)for(let o of of(l.id))if(o.letter?.mode==='path'&&o.pts){
+   const a=o.letter,glyphs=pathGlyphs(o,t),rects=glyphs.map(g=>expand([g.x,g.y,g.x,g.y],g.size*.66+a.pad*ratio));
+   if(!a.force&&doc.declutter!==false&&rects.some(b=>occupied.some(r=>overlaps(r,b))))continue;
+   occupied.push(...rects);adminLabels.push({glyphs,a})
+  }
+ }
+ for(const l of legendOnly?[]:list){
   let k=l.id;if(k==='legend')continue;
   if(svg)out.push('<g id="'+k+'" opacity="'+l.opacity+'">');
   else{c.save();c.globalAlpha=l.opacity}
@@ -102,15 +111,18 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
     let col=themeColor(o,o.color||l.color),sw=(o.width||l.width)*ratio;
     if(o.rings)shape(o.rings,col+Math.round(l.fill*2.55).toString(16).padStart(2,'0'),l.stroke,sw);
     else if(o.pts){
+     if(Number.isFinite(l.contourStep)&&l.contourStep>0&&Number.isFinite(o.attrs?.高程_m)&&Math.round(o.attrs.高程_m/l.contourStep)%5!==0){
+      const size=(doc.dem?.cell||1)*t;if(size<5)continue;sw*=.55
+     }
      const d=lineD(o);
      if(l.style==='road'||l.style==='rail')line(d,null,l.stroke,sw+ratio*1.7,[],o);
      if(l.style==='rail')line(d,null,l.stroke,sw+ratio*5,[ratio,ratio*5],o);
      const dash={dash:[7,4],dot:[.5,4],route:[10,4,2,4]}[l.style]?.map(n=>n*ratio)||[];
      line(d,null,col,sw,dash,o)
     }else mark(o.x,o.y,l.icon||'city',sw,col);
-    if(l.labels&&o.name){
+    if(l.labels&&o.name&&o.letter?.mode!=='path'&&o.letter?.mode!=='off'){
      let [x,y]=o.pts?o.pts[Math.floor(o.pts.length/2)]:locOf(o);
-     text(x,y-(o.rings?0:sw+9*ratio),o.name,(l.font||12)*ratio,l.stroke,500,o.angle||0)
+     const s=(l.font||12)*ratio;labelAt(x,y,o.name,s,pointObject(o)?'town':'place',(u,v,a)=>text(u,v,o.name,s,o.letter?.color||l.stroke,500,o.angle||0,a,o.letter?.halo===false?null:undefined),false,o.letter)
     }
    }
   }
@@ -125,6 +137,13 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   if(k==='land')shape(primary,fill,'#6893a2',clamp(t*.85,.85,2.6)*ratio);
   if(k==='region'){
    for(let r of rs)shape(r.rings,themeColor(r,r.color),'#445269',clamp(t*.5,.62,2.1)*ratio);
+  }
+  if(k==='elevation'&&doc.dem){
+   const d=doc.dem,a=terrainSurface(d,doc.km),w=d.cell*d.nx,h=d.cell*d.ny;
+   if(inside)clip(primary);
+   if(svg)out.push('<image href="'+a.toDataURL()+'" x="'+d.x+'" y="'+d.y+'" width="'+w+'" height="'+h+'" preserveAspectRatio="none"/>');
+   else c.drawImage(a,d.x,d.y,w,h);
+   if(inside)end()
   }
   if(k==='pattern')for(let f of of(k)){
    const wet=f.style==='湿地',col=f.color||biomes[f.style]||'#a66830';
@@ -173,7 +192,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
     let a=font(r.size||7,9,17);if(t<.42&&r.icon==='city')continue;
     mark(r.x,r.y,r.icon,a*.31,themeColor(r,r.color||'#24404a'));
     if(t>=.57||r.icon==='capital'){
-     labelAt(r.x,r.y,r.text,a,'town',(x,y,align)=>text(x,y,r.text,a,r.color,500,0,align),r.icon==='capital'||r.custom)
+     labelAt(r.x,r.y,r.text,a,'town',(x,y,align)=>text(x,y,r.text,a,r.letter?.color||r.color,500,0,align,r.letter?.halo===false?null:undefined),r.icon==='capital'||r.custom,r.letter)
     }
    }
    for(let r of rs)if(r.seat&&Number.isFinite(r.sx)&&t>.55){
@@ -182,8 +201,8 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   }
   if(k==='label'){
    for(let f of of('label'))if(f.size*t>=6.8||f.custom||f.size>=11&&t>.45){
-    let size=font(f.size,10,24),show=(x,y)=>text(x,y,f.text,size,themeColor(f,f.color),500,f.angle||0);
-    if(f.custom)show(f.x,f.y);else labelAt(f.x,f.y,f.text,size,'place',show)
+    let size=font(f.size,10,24),show=(x,y)=>text(x,y,f.text,size,f.letter?.color||themeColor(f,f.color),500,f.angle||0,'middle',f.letter?.halo===false?null:undefined);
+    labelAt(f.x,f.y,f.text,size,'place',show,!!f.custom,f.letter|| (f.custom?{x:0,y:0,mode:'fixed'}:null))
    }
    if(t>2.25)for(let r of of('lake'))if(r.name&&r.x!=null){
     let z=font(5,10,16),y=r.y;for(let q of [...rs,...of('label')])if(Math.abs(q.x-r.x)*t<65&&Math.abs(q.y-y)*t<20)y+=20*ratio;
@@ -191,9 +210,12 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
    }
   }
   if(clampLand)end();
-  if(k==='label'&&layers.has('region')){
-   if(inside&&!rs.length)text(inside.x,inside.y,inside.name,font(14,12,21),'#183e4b',700);
-   for(let {x,y,r,fs} of adminLabels)text(x,y,r.name,fs,'#183e4b',700,r.angle||0,'middle','#fffdf6',.25)
+  if(k==='label'){
+   if(layers.has('region')&&inside&&!rs.length)text(inside.x,inside.y,inside.name,font(14,12,21),'#183e4b',700);
+   for(let {x,y,r,fs,glyphs,a} of adminLabels){
+    if(glyphs){for(let g of glyphs)text(g.x,g.y,g.ch,g.size,a.color,500,g.angle,'middle',a.halo?'#fffefa':null);continue}
+    text(x,y,r.name,fs,r.letter?.color||'#183e4b',700,r.angle||0,'middle',r.letter?.halo===false?null:'#fffdf6',.25)
+   }
   }
   end()
  }
@@ -232,10 +254,11 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   text(w/2,29,doc.page.title,clamp(w/54,15,27),'#1d384c',700);
   text(w/2,55,doc.page.subtitle,12,'#345568')
  }
+ if(legendOnly)out=[];
  if(layers.has('legend')&&doc.legend){
   begin();const legendOpacity=layers.get('legend').opacity;
   if(svg)out.push('<g opacity="'+legendOpacity+'">');else c.globalAlpha=legendOpacity;
-  const corner=doc.corner||'bl',compact=w<700||h<530,sw=compact?138:184;
+  const corner=doc.corner||'bl',compact=w<700||h<530,sw=legendOnly?184:compact?138:184;
   let signs=[...new Set(of('marker').filter(f=>!inside||contains(primary,[f.x,f.y])).map(f=>f.icon))];
   let arr=[];const topic=getTheme();
   if(topic&&layers.has(topic.layer)){
@@ -243,7 +266,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
    const short=n=>Math.abs(n)>=10000?nice(n/10000,2)+'万':nice(n,2);
    for(let [i,b] of topic.bins.entries())arr.push(['color',b.color,short(i?topic.bins[i-1].limit:topic.min)+' – '+short(b.limit)])
   }
-  for(let l of list)if(l.kind&&l.id!==topic?.layer&&of(l.id).length&&l.legend!==false){arr.push([l.kind==='polygon'?'color':l.kind==='line'?'vline':'vpoint',l.color,l.name])}
+  for(let l of list)if(l.kind&&l.id!==topic?.layer&&of(l.id).length&&l.legend!==false){arr.push([l.kind==='polygon'?'color':l.kind==='line'?'vline':'vpoint',l.color,l.name,l])}
   if(layers.has('marker'))for(let s of signs)arr.push(['mark',s,icons[s]]);
   if(layers.has('border'))for(let [s,val]of new Map(of('border').filter(f=>!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary)))).map(f=>[f.role,f.color])))arr.push(['border',val,s]);
   if(layers.has('pattern'))for(let style of new Set(of('pattern').filter(f=>overlaps(bounds(f.rings),box)&&(!inside||overlaps(bounds(f.rings),bounds(primary)))).map(f=>f.style)))arr.push(['pattern',biomes[style]||'#a66830',style]);
@@ -252,13 +275,22 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   if(doc.swatches&&layers.has('region'))for(let r of rs)arr.push(['color',themeColor(r,r.color),r.name]);
   if(doc.legendNotes)for(let n of doc.legendNotes.split('\n').filter(Boolean))arr.push(['note','',n]);
   let cap=Math.max(1,Math.floor((h*.72-45)/19)),count=Math.min(cap,arr.length),cols=Math.max(1,Math.min(Math.floor((w-30)/sw),Math.ceil(arr.length/cap)));
+  if(legendOnly){cols=Math.min(Math.max(1,arr.length),Math.max(1,Math.round(Math.sqrt(19*arr.length*legendOnly.w/(sw*legendOnly.h)))));cap=Math.max(1,Math.ceil(arr.length/cols));count=cap}
   let bh=41+count*19,bw=sw*cols,x=corner.endsWith('l')?16:w-bw-16,y=corner.startsWith('t')?15:h-bh-18;
+  if(legendOnly){x=y=0;w=bw;h=bh}
+  else if(doc.legendPos){x=doc.legendPos[0]*Math.max(0,w-bw);y=doc.legendPos[1]*Math.max(0,h-bh)}
+  if(c===ctx&&!hideUI)legendBox={x,y,w:bw,h:bh};
   line('M'+x+' '+y+'h'+bw+'v'+bh+'h'+(-bw)+'Z','#fffef5ed','#728d95',.6);
   text(x+12,y+18,(doc.legendTitle||'图例').slice(0,Math.floor(bw/14)-1),13,'#183949',700,0,'start',null);
-  for(const [i,[kind,col,n]]of arr.slice(0,cap*cols).entries()){
+  for(const [i,[kind,col,n,style]]of arr.slice(0,cap*cols).entries()){
    const a=x+15+Math.floor(i/cap)*sw,b=y+42+(i%cap)*19;
-   if(kind==='vline')line('M'+a+' '+b+'h17',null,col,2.5);
-   if(kind==='vpoint')mark(a+7,b,'city',4,col);
+   if(kind==='vline'){
+    const d='M'+a+' '+b+'h17';
+    if(['road','rail'].includes(style.style))line(d,null,style.stroke,3.8);
+    if(style.style==='rail')line(d,null,style.stroke,6,[1,4]);
+    line(d,null,col,style.style==='rail'?1.3:2.3,style.style==='dash'?[5,3]:[])
+   }
+   if(kind==='vpoint')mark(a+7,b,style.icon||'city',4,col);
    if(kind==='mark')mark(a+7,b,col,4,'#214452');
    if(kind==='color')line('M'+a+' '+(b-5)+'h16v10h-16Z',col,'#546e79',.65);
    if(kind==='m')line('M'+a+' '+(b+3)+'l6 -8 4 5 3 -4 4 7m-11 -8l1 6',null,col,1.3);
@@ -269,11 +301,11 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false){
   }
   if(svg)out.push('</g>');end()
  }
- if(doc.page?.north!==false){
+ if(!legendOnly&&doc.page?.north!==false){
   const northX=doc.corner==='tr'&&doc.legend&&layers.has('legend')?37:w-37;
   text(northX,28,'N',13,'#1b4250',700);line('M'+northX+' 39l-8 34 8 -8 8 8Z','#244859','#fafafa',.9)
  }
- if(hideUI&&doc.page?.scale!==false){
+ if(!legendOnly&&hideUI&&doc.page?.scale!==false){
   let [n,len]=scaleUnits(t),x=doc.corner==='br'?18:w-len-30;
   line('M'+x+' '+(h-28)+'v6h'+len+'v-6',null,'#1a3e47',2);
   text(x+len/2,h-40,n+' km',12,'#183d45')
@@ -286,7 +318,7 @@ function scaleUnits(s){
  return [Number(n.toPrecision(4)),n*s/doc.km]
 }
 function paint(){
- const st=performance.now();canvas.style.transform='';ctx.setTransform(dpr,0,0,dpr,0,0);drawMap(ctx,W,H,view);actual={...view};
+ legendBox=null;const st=performance.now();canvas.style.transform='';ctx.setTransform(dpr,0,0,dpr,0,0);drawMap(ctx,W,H,view);paintCompare(ctx);actual={...view};
  let [n,len]=scaleUnits(view.s);
  $('scale').innerHTML=n+' km<i style="width:'+len+'px"></i>';$('scale').style.right=doc.corner==='br'?'auto':'18px';$('scale').style.left=doc.corner==='br'?'18px':'auto';
  $('scale').hidden=doc.page?.scale===false;

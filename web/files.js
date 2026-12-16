@@ -3,7 +3,7 @@ function checkDocument(o){
  const ok=(pass)=>{if(!pass)throw Error('工程文件损坏或格式不兼容')};
  const coord=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e7);
  const rings=a=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length>=3&&r.every(coord));
- ok(['AtlasWorkshop/1','AtlasWorkshop/2'].includes(o.format)&&typeof o.title==='string'&&o.km>0&&Number.isFinite(o.km)&&o.bounds?.length===4&&o.bounds.every(Number.isFinite)&&o.bounds[2]>0&&o.bounds[3]>0);
+ ok(['AtlasWorkshop/1','AtlasWorkshop/2','AtlasWorkshop/3'].includes(o.format)&&typeof o.title==='string'&&o.km>0&&Number.isFinite(o.km)&&o.bounds?.length===4&&o.bounds.every(Number.isFinite)&&o.bounds[2]>0&&o.bounds[3]>0);
  ok(rings(o.rings)&&Array.isArray(o.features)&&Array.isArray(o.regions));
  const ids=new Set();
  for(let f of [...o.regions,...o.features]){
@@ -29,6 +29,8 @@ function checkDocument(o){
  if(o.reference)ok(/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/=\s]+$/.test(o.reference.src)&&o.reference.rect.length===4&&o.reference.rect.every(Number.isFinite));
  if(!o.layers)o.layers=defaultLayers();
  if(!o.layers.some(t=>t.id==='pattern'))o.layers.push({id:'pattern',opacity:1,visible:true,locked:false});
+ if(o.dem)ok(validGrid(o.dem));
+ if(!o.layers.some(t=>t.id==='elevation'))o.layers.splice(Math.max(0,o.layers.findIndex(l=>l.id==='region')),0,{id:'elevation',visible:true,locked:false,opacity:.65});
  const byId=new Map(o.layers.map(l=>[l.id,l]));
  ok(byId.size===o.layers.length&&Object.keys(names).every(k=>byId.has(k)));
  const hex=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
@@ -40,6 +42,7 @@ function checkDocument(o){
    ok(Number.isFinite(l.width)&&l.width>0&&Number.isFinite(l.fill)&&l.fill>=0&&l.fill<=100);
    ok(!l.icon||Object.hasOwn(icons,l.icon));ok(!l.font||Number.isFinite(l.font));
   }
+  if(l.speed!=null)ok(Number.isFinite(l.speed)&&l.speed>0);
   if(l.fields)ok(Array.isArray(l.fields)&&l.fields.every(f=>typeof f.name==='string'&&['number','text'].includes(f.type)))
  }
  for(let f of o.features){
@@ -49,6 +52,7 @@ function checkDocument(o){
    ok(kind==='point'?coord([f.x,f.y])&&!f.rings&&!f.pts:kind==='line'?f.pts?.length>=2&&!f.rings:kind==='polygon'&&f.rings?.length&&!f.pts)
   }
   if(f.type==='pattern')ok(f.rings?.length&&Object.hasOwn(biomes,f.style)&&(!f.spacing||Number.isFinite(f.spacing)&&f.spacing>0));
+  if(f.traffic)ok(Number.isFinite(f.traffic.speed)&&f.traffic.speed>0&&Number.isFinite(f.traffic.grade)&&['both','forward','back'].includes(f.traffic.one));
   if(f.attrs)ok(typeof f.attrs==='object'&&!Array.isArray(f.attrs)&&Object.values(f.attrs).every(v=>typeof v==='string'||Number.isFinite(v)||typeof v==='boolean'));
   if(f.extent)ok(f.extent.length===4&&f.extent.every(Number.isFinite))
  }
@@ -59,19 +63,23 @@ function checkDocument(o){
  for(let f of [o,...o.regions,...o.features]){
   for(let k of ['color','land','sea'])if(f[k]!=null)ok(/^#[0-9a-f]{6}$/i.test(f[k]));
   for(let k of ['size','width','angle','x','y','sx','sy','r'])if(f[k]!=null)ok(Number.isFinite(f[k]));
+  if(f.letter)ok(validLetter(f,hex));
   if(f.type==='border')ok(f.width>0);
   if(f.type==='ridge')ok((f.high==null||Number.isFinite(f.high)||Array.isArray(f.high)&&f.high.length>0&&f.high.every(Number.isFinite))&&f.r>=.00001);
  }
  if(!o.bookmarks)o.bookmarks=[];
  ok(o.bookmarks.every(x=>typeof x[0]==='string'&&x.slice(1,5).length===4&&x.slice(1,5).every(Number.isFinite)));
+ if(o.legendPos)ok(coord(o.legendPos)&&o.legendPos.every(n=>n>=0&&n<=1));
  if(o.corner)ok(['tl','tr','bl','br'].includes(o.corner));
  if(o.view)ok(Array.isArray(o.view)&&o.view.length===4&&o.view.every(Number.isFinite)&&o.view[2]>0&&o.view[3]>0);
+ if(o.sheet)ok(validSheet(o.sheet));
+ checkEpochs(o,ok);
  return o
 }
 let savedStamp=null,dbHandle=null,pendingAuto=0;
-function snapshot(){return {...doc,format:'AtlasWorkshop/2',view:[view.x,view.y,W/view.s,H/view.s],focus:scope}}
+function snapshot(){return packEpochs({...doc,format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
 function loadProject(next,restored=false){
- const o=checkDocument(next);clearTimeout(pendingAuto);nextSave++;resetWorkspace();doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;tab='regions';layer='';
+ const o=checkDocument(next);clearTimeout(pendingAuto);nextSave++;resetWorkspace();doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;layer='';
  $('search').value='';$('status').textContent=restored?'草稿已恢复，请另存':'就绪 · '+doc.features.length+' 个对象';
  chooseTool('select');if(o.view)frame(o.view);else fit();warmMetrics()
 }
@@ -97,7 +105,7 @@ function scheduleSave(){
    tx.oncomplete=()=>{if(stamp===nextSave)$('status').textContent='已暂存本机 · '+new Date().toLocaleTimeString()};
    tx.onabort=()=>toast('暂存失败，请保存工程')
   }catch{toast('当前环境无法暂存，请保存工程')}
- },2000)
+ },prefs.autosave*1000)
 }
 $('recover').onclick=async()=>{
  try{const q=(await db()).transaction('drafts').objectStore('drafts').get('recent');
@@ -166,7 +174,9 @@ $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
  note(a,'04   S 标符号，T 写地名，K 设置图例。I 测距。滚轮缩放，按空格拖动平移。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。');
  note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。自动暂存保留最近一张图。工程包含导入的参考图。');
  note(a,'06   X 沿线切分无下级的政区，起点和终点都要在虚线框外。A 直接编辑节点。拖动节点移动，单击线段插点，选中节点按 Delete 删除。Q 框选，Shift 追加。1 / 2 / 3 分别绘制点、线、面，J 绘制地表。');
- note(a,'07   F6 打开属性表，双击单元格编辑。点击分析菜单建立缓冲区、叠加面或检查水系。U 测面积。Ctrl+K 查找命令，Tab 隐藏面板。');
+ note(a,'07   F6 打开属性表，双击单元格编辑。点击分析菜单建立缓冲区、叠加面或检查水系。U 测面积。Ctrl+F 查找命令，Ctrl+K 打开首选项。');
+ note(a,'08   拖动顶部工作区标签排序，＋ 复制当前布局。拖动面板标题即可停靠、组合或浮动。Tab 专注画布，Shift+Tab 收放侧栏。「窗口」可恢复关闭的面板。');
+ note(a,'09   文件菜单可打开示例。地形工作区支持网格、等高线和汇流分析，交通工作区计算路径和可达性。年代可复制和对照，排版可组合独立地图框。');
  note(a,'手工改动海岸不会自动重新推演河流或移动城市。山带、河道和湖面按当前陆缘裁切。比例尺按平面计算。')
  return()=>{}
 },'返回');
@@ -179,5 +189,5 @@ if(host)host.addEventListener('message',e=>{
  if(m.type==='error')toast(m.text)
 });
 window.addEventListener('beforeunload',e=>{if(dirty&&!host){e.preventDefault();e.returnValue=''}});
-resize();loadProject(doc);chooseTool('land');new ResizeObserver(resize).observe(stage);
+bootWorkspace();resize();loadProject(doc);chooseTool('land');new ResizeObserver(resize).observe(stage);
 if(host){host.postMessage({cmd:'driver',value:tablet.driver});host.postMessage({cmd:'ready'})}

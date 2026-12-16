@@ -1,5 +1,6 @@
 'use strict';
 const glyphs={
+ morePane:'M3 6H21M3 12H21M3 18H21',
  search:'M17 10a7 7 0 1 1 -14 0a7 7 0 1 1 14 0M15 15L21 21',
  undo:'M9 4L3 10L9 16M4 10H14Q21 10 21 19',redo:'M15 4L21 10L15 16M20 10H10Q3 10 3 19',
  save:'M4 3H17L21 7V21H4ZM8 3V10H16V3M8 21V14H17V21',
@@ -49,6 +50,13 @@ function localOptions(){
   if(!opts.length)button(bar,'图层预设',()=>newLayerDialog(tool))
  }
  if(tool==='split')button(bar,'定位政区',()=>{const r=reg(regionId);if(r?.rings.length)frame(around(bounds(r.rings),1.35))});
+ if(['marker','label'].includes(tool)){
+  if(tool==='marker')dropdown(bar,icons,ink.icon,v=>{ink.icon=v;properties()},'标记符号');
+  const size=el('input'),color=el('input');size.type='number';size.title='字号 px';size.min=6;size.max=120;size.value=ink.size;size.style.width='66px';
+  color.title='标注颜色';color.type='color';color.value=ink.color;color.style.width='40px';
+  color.onchange=()=>{ink.color=color.value;properties()};size.onchange=()=>{size.value=ink.size=clamp(+size.value,6,120);properties()};
+  bar.append(color,el('span','','字号'),size,el('span','','px'))
+ }
  if(tool==='biome')dropdown(bar,biomeNames,biome,v=>biome=v,'自然地表');
  if(tool==='node'){
   button(bar,'删除节点',deleteVertex);button(bar,'断开',splitAtNode);button(bar,'反向',reverseLine)
@@ -61,6 +69,7 @@ function localOptions(){
   button(bar,'重测',()=>{vertices=[];measureFixed=false;overlay()});
   if(tool==='measure')button(bar,'校准比例',calibrate)
  }
+ if(tool==='elevate')terrainControls(bar);
  if(tool==='river')button(bar,'切换流向箭头',toggleArrows);
  if(tool==='legend')button(bar,'图面整饰',pageDialog)
 }
@@ -72,15 +81,16 @@ function syncWorkbench(){
  $('snapOn').classList.toggle('on',snapping);
  $('coords').textContent=doc.geo?'等距圆柱 · λ φ':'本地平面 · km';
  $('paintchips').style.setProperty('--land',doc.land);$('paintchips').style.setProperty('--sea',doc.sea);
- $('addRegion').hidden=tab!=='regions';$('isolate').hidden=tab!=='regions';
- $('deleteItem').disabled=!active()&&!layerBy(layer)?.kind&&!selection.size;
- if(!$('history').hidden)drawHistory();
+ $('regionRemove').disabled=!reg(selected);$('objectRemove').disabled=!feature(selected)&&!selection.size;
+ $('deleteItem').disabled=!layerBy(layer)?.kind;
+ syncTimeline();if(!$('history').hidden)drawHistory();
+ for(let k of Object.keys(paneNodes))if(k.endsWith('Panel')&&!$(k).hidden)updateSpecialPanel(k);
  if(!$('dock').hidden)renderTable();
  if(Object.hasOwn(vectorKinds,tool))localOptions()
 }
 let miniCache=null,miniView=null;
 function updateNavigator(){
- if($('topPanel').hidden||$('overview').hidden||!$('mini').offsetWidth)return;
+ if($('overview').hidden||!$('mini').offsetWidth)return;
  const c=$('mini'),w=c.clientWidth,h=c.clientHeight;
  if(!h||!w)return;
  const [x,y,b,d]=doc.bounds,s=Math.min((w-10)/b,(h-8)/d);
@@ -117,35 +127,12 @@ function drawHistory(){
  }
  a.querySelector('.on')?.scrollIntoView({block:'nearest'})
 }
-function pageTab(k){
- $('topPanel').hidden=false;$('topPanel').classList.add('open');$('collapseTop').textContent='⌃';
- for(let b of document.querySelectorAll('[data-page]')){b.classList.toggle('on',b.dataset.page===k);$(b.dataset.page).hidden=b.dataset.page!==k}
- if(k==='history')drawHistory();if(k==='overview')updateNavigator()
-}
-document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>pageTab(b.dataset.page));
-$('collapseTop').onclick=()=>{$('topPanel').classList.add('open');$('topPanel').hidden=!$('topPanel').hidden;$('collapseTop').textContent=$('topPanel').hidden?'⌄':'⌃';updateNavigator()};
-$('columns').onclick=()=>{$('rail').classList.toggle('single');$('columns').textContent=$('rail').classList.contains('single')?'››':'‹‹'};
-const side=document.querySelector('aside');
-function togglePanels(){side.hidden=!side.hidden;$('sideGrip').hidden=side.hidden;$('workspace').value=side.hidden?'focus':'design';if(side.hidden)showTable(false)}
+function pageTab(k){revealPane(k)}
+function togglePanels(){hideWorkspace(true)}
 $('hidePanels').onclick=togglePanels;
-$('workspace').onchange=e=>{
- const k=e.target.value;
- if(k==='focus'){if(!side.hidden)togglePanels();return}
- if(side.hidden)togglePanels();
- $('workspace').value=k;
- if(k==='data'){pageTab('analysis');$('panelTabs').querySelector('[data-tab=layers]').click();showTable(true)}
- else{showTable(false);pageTab('overview');if(k==='layout')chooseTool('legend');else{chooseTool('select');$('panelTabs').querySelector('[data-tab=regions]').click()}}
-};
-for(let [i,key] of [['sideGrip','--side'],['splitter','--prop'],['dockGrip','--table']]){
- const grip=$(i);
- grip.onpointerdown=e=>grip.setPointerCapture(e.pointerId);
- grip.onpointermove=e=>{
-  if(!grip.hasPointerCapture(e.pointerId))return;
-  const n=i==='sideGrip'?clamp(innerWidth-e.clientX,250,Math.min(innerWidth*.45,580)):clamp(side.getBoundingClientRect().bottom-e.clientY,135,side.clientHeight*(i==='splitter'?.55:.52));
-  document.documentElement.style.setProperty(key,n+'px')
- };
- grip.ondblclick=()=>document.documentElement.style.removeProperty(key)
-}
+$('dockGrip').onpointerdown=e=>$('dockGrip').setPointerCapture(e.pointerId);
+$('dockGrip').onpointermove=e=>{if($('dockGrip').hasPointerCapture(e.pointerId))document.documentElement.style.setProperty('--table',clamp($('middle').getBoundingClientRect().bottom-e.clientY,100,innerHeight/2)+'px')};
+$('dockGrip').ondblclick=()=>document.documentElement.style.removeProperty('--table');
 function layerRow(div,l,index){
  const eye=iconButton(div,l.visible?'eye':'eyeOff','显示或隐藏',()=>setLayer(l.id,{visible:!l.visible}));div.prepend(eye);
  iconButton(div,l.locked?'lock':'unlock','锁定编辑',()=>setLayer(l.id,{locked:!l.locked})).style.opacity=l.locked?'1':'.52';
@@ -183,7 +170,13 @@ function layerProperties(p,l){
  button(row,'属性表',()=>tableFor(l.id));button(row,'添加字段',()=>addFieldDialog(l));
  prop('图层名','name','text',{maxLength:64});prop('主色','color','color');
  if(l.kind!=='point')prop('描边色','stroke','color');
- if(l.kind==='line')prop('线型','style','select',strokeNames);
+ if(l.kind==='line'){
+  prop('线型','style','select',strokeNames);
+  if(!l.analysisResult){
+   if(!Object.hasOwn(roadSpeed,l.style))prop('参与路网','network','checkbox',{},false);
+   if(transportLayer(l))prop('默认 km/h','speed','number',{min:1,max:2000,step:'any'},roadSpeed[l.style]||40)
+  }
+ }
  if(l.kind==='point')prop('符号','icon','select',icons,'city');
  if(l.kind==='polygon')prop('填色 %','fill','range',{min:0,max:100,step:1});
  prop(l.kind==='point'?'半径 px':'线宽 px','width','number',{min:.1,max:60,step:.1});
@@ -196,10 +189,10 @@ function deleteLayer(l){
   return()=>{layer=activeVector='';selection.clear();change({theme:doc.theme?.layer===l.id?null:doc.theme,layers:doc.layers.filter(q=>q!==l),features:doc.features.filter(f=>keyOf(f)!==l.id)},'移除矢量图层','')}
  },'移除')
 }
-$('deleteItem').onclick=()=>layerBy(layer)?.kind?deleteLayer(layerBy(layer)):removeSelected();
+$('deleteItem').onclick=()=>deleteLayer(layerBy(layer));
 $('newLayer').onclick=()=>newLayerDialog();
-$('paintchips').onclick=()=>{layer='land';tab='layers';selected='';refresh()};
-$('snapOn').onclick=()=>{snapping=!snapping;$('snapOn').classList.toggle('on',snapping);toast('端点与线段吸附已'+(snapping?'开启':'关闭'))};
+$('paintchips').onclick=()=>documentDialog();
+$('snapOn').onclick=()=>{snapping=!snapping;prefs.snapEnabled=snapping;putLocal(prefKey,prefs);$('snapOn').classList.toggle('on',snapping);toast('端点与线段吸附已'+(snapping?'开启':'关闭'))};
 $('gridOn').onclick=()=>change({grid:{...doc.grid,show:!doc.grid?.show}},'切换格网');
 function toggleArrows(){change({arrows:!doc.arrows},'切换河流流向')}
 function locateSelection(){
@@ -235,7 +228,7 @@ function overlayDialog(){
 function spatialQuery(){
  const mask=active();if(!mask?.rings?.length)return toast('请先选择一个有范围的政区或面');
  modal('按空间位置选择',a=>{
-  const options=Object.fromEntries(doc.layers.filter(l=>!['land','reference','legend'].includes(l.id)).map(l=>[l.id,layerName(l.id)]));
+  const options=Object.fromEntries(doc.layers.filter(l=>!['land','reference','legend','elevation'].includes(l.id)).map(l=>[l.id,layerName(l.id)]));
   const target=field(a,'查找图层','marker','select',null,options);
   note(a,'查找位于「'+geoName(mask)+'」内的点，以及穿过或覆盖该范围的线和面。结果会显示在属性表中。');
   return()=>{const result=allObjects().filter(o=>o!==mask&&keyOf(o)===target.value&&intersects(o,mask.rings));
@@ -299,16 +292,18 @@ function drawRulers(c){
 }
 const clickId=k=>()=>$(k).click();
 const menuSpec={
- '文件':[['新建地图…','Ctrl+N',clickId('new')],['打开工程…','Ctrl+O',clickId('open')],['保存工程…','Ctrl+S',clickId('save')],['恢复自动草稿','',clickId('recover')],null,['置入参考图…','',clickId('imageFile')],['导入矢量或 CSV…','',clickId('dataFile')],['导出要素与属性…','',exportData],['导出地图…','Ctrl+E',clickId('export')]],
- '编辑':[['撤销','Ctrl+Z',clickId('undo')],['重做','Ctrl+Shift+Z',clickId('redo')],null,['复制所选对象','Ctrl+J',duplicateObjects],['删除对象','Del',removeSelected],['取消选择','Ctrl+D',highlightNone],null,['直接选择节点','A',()=>chooseTool('node')],['断开线段','',splitAtNode],['反转方向','',reverseLine],['简化线段…','',simplifyDialog],['数位板与笔刷…','',clickId('tablet')]],
+ '文件':[['新建地图…','Ctrl+N',clickId('new')],['打开示例 · 双湾群岛','',()=>openExample()],['文档设置…','Ctrl+Alt+P',()=>documentDialog()],['打开工程…','Ctrl+O',clickId('open')],['保存工程…','Ctrl+S',clickId('save')],['恢复自动草稿','',clickId('recover')],null,['置入参考图…','',clickId('imageFile')],['导入矢量或 CSV…','',clickId('dataFile')],['导出要素与属性…','',exportData],['页面排版…','',()=>openSheet()],['导出地图…','Ctrl+E',clickId('export')]],
+ '编辑':[['撤销','Ctrl+Z',clickId('undo')],['重做','Ctrl+Shift+Z',clickId('redo')],null,['复制所选对象','Ctrl+J',duplicateObjects],['删除对象','Del',removeSelected],['取消选择','Ctrl+D',highlightNone],null,['直接选择节点','A',()=>chooseTool('node')],['断开线段','',splitAtNode],['反转方向','',reverseLine],['简化线段…','',simplifyDialog],['首选项…','Ctrl+K',()=>preferencesDialog()],['数位板与笔刷…','',clickId('tablet')]],
  '地图':[['坐标与比例…','',coordsDialog],['用测线校准…','',calibrate],['平面格网…','Ctrl+G',gridDialog],['显示河流方向','',toggleArrows],null,['图例设置','K',()=>chooseTool('legend')],['地图整饰…','',pageDialog],['添加视野书签…','',clickId('mark')]],
  '图层':[['新建矢量图层…','Ctrl+L',()=>newLayerDialog()],['添加政区…','',clickId('addRegion')],['沿线划分政区','X',()=>chooseTool('split')],['进入下级政区','',clickId('isolate')],['返回世界','',()=>enter('')],null,['打开属性表','F6',()=>showTable(true)],['按字段筛选…','',()=>{showTable(true);filterDialog()}],['批量赋值…','',batchDialog]],
  '分析':[['折线测距与方位','I',()=>chooseTool('measure')],['测量面积','U',()=>chooseTool('acreage')],['按空间位置选择…','',spatialQuery],['建立缓冲区…','',bufferDialog],['面叠加分析…','',overlayDialog],['地理检查…','',auditDialog],['区内统计…','',zonalDialog],['分级设色…','',themeDialog]],
+ '制作':[['推演高程…','',()=>generateDEM()],['导入 ASC 高程…','',clickId('heightFile')],['雕刻高程','Y',()=>chooseTool('elevate')],['提取等高线…','',()=>doc.dem?contourDialog():toast('请先建立高程')],['生成河网…','',()=>doc.dem?flowDialog():toast('请先建立高程')],['汇水区与分水界','O',()=>chooseTool('pour')],null,['交通网络','',()=>revealPane('networkPanel')],['年代地图','',()=>revealPane('timePanel')],['沿线排字…','',()=>active()?.pts?.length>=2?letteringDialog(active()):toast('请先选中线对象')],['页面排版…','',()=>openSheet()]],
  '视图':[['适合窗口','F',fit],['定位所选对象','',locateSelection],['实际大小','100%',clickId('zoom')],['标尺','Ctrl+R',toggleRulers],['切换格网',"Ctrl+'",clickId('gridOn')],['智能吸附','',clickId('snapOn')]],
- '窗口':[['收放面板','Tab',togglePanels],['导航器','',()=>pageTab('overview')],['历史记录','',()=>pageTab('history')],['分析工具','',()=>pageTab('analysis')],['重置工作区','',()=>{if(side.hidden)togglePanels();for(let k of ['--side','--prop','--table'])document.documentElement.style.removeProperty(k);$('rail').classList.remove('single');$('columns').textContent='‹‹';showTable(false);pageTab('overview');$('workspace').value='design';document.querySelector('[data-tab=regions]').click()}]],
- '帮助':[['操作指南','',clickId('help')],['查找命令…','Ctrl+K',()=>commandPalette()]]
+ '窗口':[],
+ '帮助':[['操作指南','',clickId('help')],['查找命令…','Ctrl+F',()=>commandPalette()]]
 };
 function commandList(root,list,search=false){
+ if(list===menuSpec['窗口'])list=windowCommands();
  for(let entry of list){
   if(!entry){root.append(el('hr'));continue}
   const [name,key,fn]=entry;
@@ -321,13 +316,13 @@ for(let [name,list] of Object.entries(menuSpec)){
   let menu=$('menu');if(!menu.hidden&&menu.dataset.key===name){menu.hidden=true;return}
   menu.replaceChildren();menu.hidden=false;menu.dataset.key=name;menu.style.left=b.getBoundingClientRect().left+'px';menu.style.top='33px';commandList(menu,list)
  });
- b.onpointerenter=()=>{if(!$('menu').hidden&&$('menu').dataset.key!==name)b.click()}
+ b.onpointerenter=()=>{if(!$('menu').hidden&&$('menu').dataset.key!=='panel'&&$('menu').dataset.key!==name)b.click()}
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#menus'))$('menu').hidden=true});
 function commandPalette(){
  modal('查找命令',a=>{
   const search=el('input'),root=el('div','commands');search.placeholder='输入工具名称、菜单命令或快捷键';a.append(search,root);
-  const list=[...Object.values(menuSpec).flat().filter(Boolean),...Object.entries(tools).map(([k,[name,key]])=>[name,key,()=>chooseTool(k)])];
+  const list=[...windowCommands().filter(Boolean),...Object.values(menuSpec).flat().filter(Boolean),...Object.entries(tools).map(([k,[name,key]])=>[name,key,()=>chooseTool(k)])];
   search.oninput=()=>{root.replaceChildren();commandList(root,list.filter(row=>row.slice(0,2).join(' ').toLowerCase().includes(search.value.toLowerCase())),true)};
   search.oninput();search.onkeydown=e=>{if(e.key==='Enter')root.querySelector('button')?.click()};
   return()=>{root.querySelector('button')?.click();return false}

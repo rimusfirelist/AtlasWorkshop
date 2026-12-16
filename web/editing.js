@@ -172,7 +172,11 @@ function removeSelected(){
 }
 function extraKeys(e){
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
- const shortcuts={'ctrl+k':commandPalette,'ctrl+g':gridDialog,"ctrl+'":()=> $('gridOn').click(),'ctrl+r':()=>toggleRulers(),'ctrl+0':fit,'ctrl+d':highlightNone,'ctrl+j':duplicateObjects,'ctrl+l':()=>newLayerDialog(),'f6':()=>showTable(),'tab':togglePanels};
+ if(k==='escape'&&$('menu').hidden&&unzoomPanel()){e.preventDefault();return true}
+ if(mod&&e.code==='Space'){e.preventDefault();if(!e.repeat)zoomPanel(document.querySelector('.winGroup:hover'));return true}
+ if(e.ctrlKey&&['pageup','pagedown'].includes(k)){e.preventDefault();stepSpace(k==='pageup'?-1:1);return true}
+ if(e.ctrlKey&&e.altKey&&k==='p'){e.preventDefault();documentDialog();return true}
+ const shortcuts={'ctrl+,':preferencesDialog,'f7':()=>togglePane('layers'),'f8':()=>togglePane('inspector'),'ctrl+k':preferencesDialog,'ctrl+f':commandPalette,'ctrl+g':gridDialog,"ctrl+'":()=> $('gridOn').click(),'ctrl+r':()=>toggleRulers(),'ctrl+0':fit,'ctrl+d':highlightNone,'ctrl+j':duplicateObjects,'ctrl+l':()=>newLayerDialog(),'f6':()=>showTable(),'tab':()=>hideWorkspace(!e.shiftKey)};
  const fn=shortcuts[(mod?'ctrl+':'')+k];
  if(k==='escape'&&!$('menu').hidden){$('menu').hidden=true;return true}
  if(fn){e.preventDefault();fn();return true}

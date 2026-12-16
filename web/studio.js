@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('scene'),hud=$('hud'),ctx=canvas.getContext('2d'),hctx=hud.getContext('2d'),stage=$('stage');
 const host=window.chrome?.webview;
-const names={land:'陆地与海岸',region:'政区填色',pattern:'自然地表',ridge:'山脉',river:'河道',lake:'湖泊',border:'边界线',marker:'符号与城市',label:'地名',legend:'图例',reference:'参考图'};
+const names={land:'陆地与海岸',region:'政区填色',elevation:'数字高程',pattern:'自然地表',ridge:'山脉',river:'河道',lake:'湖泊',border:'边界线',marker:'符号与城市',label:'地名',legend:'图例',reference:'参考图'};
 const icons={capital:'首都',city:'城镇',port:'港口',peak:'山峰',ruin:'遗址',star:'地标',dot:'圆点'};
 const tools={
  select:['选择 / 移动','V','M5 3L19 13L12 14L9 20Z','单击选取 · 拖动标记和文字 · 双击进入政区'],
@@ -27,9 +27,11 @@ const tools={
  split:['沿线划分政区','X','M3 5H21V19H3ZM14 2L10 9L15 13L10 22','选择无下级的政区 · 从虚线框外开始，穿过政区到框外 · Enter 完成'],
  measure:['折线测距','I','M2 16L16 2L22 8L8 22ZM6 12L10 16M10 8L12 10M14 4L18 8','点选多段 · 退格回退 · Esc 清除'],
  acreage:['测面积','U','M3 19L5 7L17 3L21 16ZM7 14L13 8M11 16L17 10','逐点围合 · Enter 固定结果 · Esc 清除'],
+ elevate:['雕刻高程','Y','M2 17L8 7L12 13L16 5L22 17ZM4 20H20M8 4V1M6 3L8 1L10 3','在有效格点上绘制 · Alt 临时降低 · 顶部选择高度与平滑模式'],
+ pour:['汇水出口','O','M3 4L8 11L12 13V21M12 13L17 6M18 10L21 8M8 17L12 21L16 17','点选出水口 · Shift 精确取点'],
  legend:['图例设置','K','M3 3H21V21H3ZM7 8H8M11 8H17M7 12H8M11 12H17M7 16H8M11 16H17','管理标题、符号、色块和位置']};
 const palette=['#e9bb9b','#a3d6cb','#eacb84','#b3cfe7','#d6b7d8','#b8d79f','#efaba4','#e8d6ae'];
-const defaultLayers=()=>Object.keys(names).reverse().map(id=>({id,visible:true,locked:false,opacity:id==='reference'?.45:1}));
+const defaultLayers=()=>Object.keys(names).reverse().map(id=>({id,visible:true,locked:false,opacity:id==='reference'?.45:id==='elevation'?.65:1}));
 function blank(title='未命名地图',w=1600,h=1100,km=1){
  return {title,bounds:[0,0,w,h],km,format:'AtlasWorkshop/1',sea:'#b9dce6',land:'#f1e9d7',regions:[],features:[],rings:[],layers:defaultLayers(),bookmarks:[],legend:true,legendTitle:title}
 }
@@ -38,7 +40,7 @@ let view={x:0,y:0,s:1},W=100,H=100,dpr=1,gesture=null,vertices=[],cursor=null,sp
 let past=[],future=[],nextSave=0,toastId=0,redraw=0,focusMode=true;
 let tablet={driver:'auto',enabled:true,low:.2,gamma:1,stabilize:.32},winPressure=0,winStamp=0,penStatus='等待笔输入';
 let ink={icon:'city',color:'#234258',size:14,width:1.2,steep:.62,high:.72,side:0,style:'国界',snap:true,rise:'middle'};
-let smoothEdge=true,brushSize={biome:36,land:32,cut:26,region:32,lake:24,river:5,dry:16,ridge:32,unridge:20,warp:75,border:2};
+let smoothEdge=true,brushSize={elevate:65,biome:36,land:32,cut:26,region:32,lake:24,river:5,dry:16,ridge:32,unridge:20,warp:75,border:2};
 function id(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
 const esc=s=>String(s??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
 const reg=k=>doc.regions.find(r=>r.id===k),feature=k=>doc.features.find(f=>f.id===k),active=()=>reg(selected)||feature(selected);
@@ -64,7 +66,8 @@ function resize(){W=stage.clientWidth;H=stage.clientHeight;dpr=Math.min(2,device
  for(let c of [canvas,hud]){c.width=W*dpr;c.height=H*dpr}requestPaint()}
 const state=()=>({doc,selected,regionId,scope});
 function change(data,title='修改',selection){
- past.push({...state(),title});if(past.length>50)past.shift();future=[];doc={...doc,...data};
+ if(epochUI.playing)resetTimeline();
+ past.push({...state(),title});while(past.length>prefs.undo)past.shift();future=[];doc={...doc,...data};
  if(selection!==undefined)selected=selection;if(reg(selected))regionId=selected;
  touched(title);
 }
@@ -77,7 +80,8 @@ function touched(title){
 function rewind(redo){
  let src=redo?future:past,dst=redo?past:future;
  if(!src.length)return;
- let a=src.pop();dst.push({...state(),title:a.title});({doc,selected,regionId,scope}=a);
+ let previousEra=doc.era,a=src.pop();dst.push({...state(),title:a.title});({doc,selected,regionId,scope}=a);
+ if(doc.era!==previousEra){resetTimeline();clearEraSelection()}
  vertices=[];gesture=null;touched((redo?'重做 · ':'撤销 · ')+a.title)
 }
 function setLayer(id,patch){change({layers:doc.layers.map(l=>l.id===id?{...l,...patch}:l)},'更新图层')}
@@ -100,6 +104,6 @@ function highlight(o,locate=false,keepSet=false){
 }
 function refresh(){
  host?.postMessage({cmd:'dirty',value:dirty});
- $('fileTitle').textContent=doc.title+(dirty?'  •':'');$('undo').disabled=!past.length;$('redo').disabled=!future.length;
+ $('fileTitle').textContent=doc.title+(currentEra()?' · '+currentEra().year:'')+(dirty?'  •':'');$('undo').disabled=!past.length;$('redo').disabled=!future.length;
  panels();syncWorkbench();requestPaint()
 }

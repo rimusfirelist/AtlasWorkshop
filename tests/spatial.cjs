@@ -32,7 +32,7 @@ const assert=require('node:assert/strict');
     intersection:intersects({pts:[[-1,4],[15,4]]},poly.rings)&&intersects({pts:[[-1,4],[4,-8]]},poly.rings)&&!intersects({pts:[[-1,4],[4,-21]]},poly.rings)}
   });
   console.log('Geometry and exchange',test);for(const [k,v] of Object.entries(test))assert.ok(v,k);
-  await ck('#newLayer');await p.selectOption('#fields select','road');await ck('#accept');
+  await ck('[data-pane=layers]');await ck('#newLayer');await p.selectOption('#fields select','road');await ck('#accept');
   const r=await p.locator('#hud').boundingBox(),click=(x,y)=>p.mouse.click(x+r.x,y+r.y);
   const drag=async(x,y,u,v)=>{await p.mouse.move(x+r.x,y+r.y);await p.mouse.down();await p.mouse.move(u+r.x,v+r.y,{steps:6});await p.mouse.up()};
   await click(160,200);await click(370,200);await click(560,310);await p.keyboard.press('Enter');
@@ -62,7 +62,7 @@ const assert=require('node:assert/strict');
     csv:csvFor(doc.features).includes('港,湾'),escape:csvValue('=1+1').includes("'=")}
   });
   console.log('UI and project',extra);for(let [k,v] of Object.entries(extra))assert.ok(v,k);
-  await p.keyboard.press('Control+k');await p.locator('#fields input').fill('分级设色');await p.keyboard.press('Enter');
+  await p.keyboard.press('Control+f');await p.locator('#fields input').fill('分级设色');await p.keyboard.press('Enter');
   await p.selectOption('#fields select:first-of-type >> nth=0',{label:'points · 点'});
   await ck('#accept');
   assert.ok(await ev(()=>doc.theme?.bins.length===2&&themeColor(doc.features.at(-1),'#000000')!=='#000000'));

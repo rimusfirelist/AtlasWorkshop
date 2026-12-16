@@ -74,7 +74,7 @@ function groupsFor(fs){return memo(fs,'groups',()=>{
 })}
 function snapTo(p,except=null,water=false,px=10){
  if(!snapping)return p;
- let t=px/view.s,z=p;
+ let t=px*prefs.snap/10/view.s,z=p;
  const inspect=(sets,closed)=>{let v=closestPath(p,sets,closed,t);if(v){t=v.d;z=v.p}};
  for(let l of doc.layers){
   if(!l.visible)continue;
@@ -110,7 +110,7 @@ function vectorLayer(name,kind,opts={}){
 function makeLayer(l,objects=[],msg='新建矢量图层'){
  const idx=Math.max(0,doc.layers.findIndex(o=>!['legend','label','marker','reference'].includes(o.id)));
  const layers=doc.layers.slice();layers.splice(idx,0,l);
- activeVector=layer=l.id;tab='layers';$('search').value='';
+ activeVector=layer=l.id;tab='layers';$('layerSearch').value='';
  change({layers,features:doc.features.concat(objects)},msg,objects[0]?.id||'')
 }
 function rebuildLine(o,pts,radii=o.radii){

@@ -23,9 +23,10 @@ sealed class Workspace : Form
     bool dirty,ready;
     string driver="ink";
     string? lastPath;
+    protected override bool ShowWithoutActivation => verify;
     public Workspace(string[] args)
     {
-        Text="Atlas Workshop   ·   绘图室";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
+        Text="Atlas Workshop 0.3   ·   绘图室";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
         verify=args.Contains("--verify");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));
         if(source==null)
@@ -73,7 +74,7 @@ sealed class Workspace : Form
             core.PermissionRequested+=(_,a)=>a.State=CoreWebView2PermissionState.Deny;
             core.DownloadStarting+=(_,a)=>{
                 var ext=Path.GetExtension(a.ResultFilePath).ToLowerInvariant();
-                if(ext is not (".svg" or ".png" or ".geojson" or ".csv" or ".json"))a.Cancel=true;
+                if(ext is not (".svg" or ".png" or ".geojson" or ".asc" or ".csv" or ".json"))a.Cancel=true;
                 else
                 {
                     using var picker=new SaveFileDialog{FileName=Path.GetFileName(a.ResultFilePath),OverwritePrompt=true};

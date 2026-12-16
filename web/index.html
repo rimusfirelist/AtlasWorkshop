@@ -2,12 +2,12 @@
 <html lang="zh-CN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' data: blob:;style-src 'self' 'unsafe-inline';connect-src 'self';base-uri 'none';object-src 'none'">
-<title>Atlas Workshop · 绘图室</title><link rel="stylesheet" href="studio.css">
+<title>Atlas Workshop · 绘图室</title><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="workspace.css">
 </head><body>
-<header><div class="brand" title="Atlas Workshop · 绘图室 0.2"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="6" fill="#0c2038"/><path d="M4 23 13 6h4l9 17h-4L15 9 8 23zM11 23l4-8 4 8-4-2z" fill="#7cbaff"/></svg></div>
-<nav id="menus" aria-label="主菜单"></nav><span id="appTitle">Atlas Workshop</span>
-<button id="command" title="查找命令   Ctrl + K" data-icon="search"></button><i></i>
-<select id="workspace" title="工作区"><option value="design">基本绘图</option><option value="data">地理信息</option><option value="layout">地图整饰</option><option value="focus">专注画布</option></select></header>
+<header><div class="brand" title="Atlas Workshop · 绘图室 0.3"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="6" fill="#0c2038"/><path d="M4 23 13 6h4l9 17h-4L15 9 8 23zM11 23l4-8 4 8-4-2z" fill="#7cbaff"/></svg></div>
+<nav id="menus" aria-label="主菜单"></nav><span id="appTitle">Atlas Workshop</span><nav id="spaces" aria-label="工作区预设"></nav><button id="copySpace" title="复制当前工作区">＋</button><button id="spaceOptions" title="管理工作区">⌄</button>
+<button id="command" title="查找命令   Ctrl + F" data-icon="search"></button><i></i>
+<select id="workspace" hidden  title="工作区"><option value="design">基本绘图</option><option value="data">地理信息</option><option value="layout">地图排版</option><option value="focus">专注画布</option></select></header>
 <div id="options">
 <div id="toolIcon"></div><strong id="modeName"></strong><i></i>
 <div class="opt brush"><span>直径</span><input id="diam" aria-label="笔径" type="range" min="1" max="220" value="24"><output id="diamVal"></output></div>
@@ -21,25 +21,29 @@
 <button id="save" data-icon="save" title="保存可编辑工程 Ctrl+S"></button>
 <button id="export" class="action" data-icon="export">导出</button></div>
 <main><div id="rail"><button id="columns" title="切换单列与双列">‹‹</button><nav id="tools"></nav><button id="paintchips" title="设置海面和陆地颜色"><b></b><b></b></button><button id="hidePanels" data-icon="max" title="收放面板   Tab"></button></div>
-<div id="middle"><div id="crumbs"><div id="document"><span id="fileTitle"></span><span id="docZoom"></span></div><div id="crumb"></div><select id="goto" aria-label="跳转视野"></select><button id="mark" data-icon="star" title="收藏当前视野"></button><button id="fit" data-icon="fit" title="适合窗口 F"></button></div>
-<section id="stage"><canvas id="scene"></canvas><canvas id="hud"></canvas><div id="notice" role="status"></div><div id="scale"></div><div id="pointer" hidden></div><div id="readout" hidden></div></section>
+<div id="leftBank" class="bank"></div><div id="leftGrip" class="sideResize"></div><div id="middle"><div id="crumbs"><div id="document"><span id="fileTitle"></span><span id="docZoom"></span></div><div id="crumb"></div><select id="goto" aria-label="跳转视野"></select><button id="mark" data-icon="star" title="收藏当前视野"></button><button id="fit" data-icon="fit" title="适合窗口 F"></button></div>
+<section id="stage"><canvas id="scene"></canvas><canvas id="hud"></canvas><div id="notice" role="status"></div><div id="scale"></div><div id="pointer" hidden></div><div id="readout" hidden></div><div id="compareBar" hidden title="拖动分隔线比较年代"><span></span></div></section>
+<section id="timeline" hidden><button id="prevEra" title="上一年代">◀</button><button id="timePlay">播放</button><button id="nextEra" title="下一年代">▶</button><input type="range" id="timeBar" min="0" max="1" step="1" aria-label="年代时间轴"><span id="timeYear"></span></section>
 <section id="dock" hidden><div id="dockGrip"></div><div id="dockbar"></div><div id="gridTable"></div></section></div>
 <div id="sideGrip" title="调整面板宽度"></div>
-<aside>
-<div id="navtabs" class="tabs"><button data-page="overview" class="on">导航器</button><button data-page="history">历史记录</button><button data-page="analysis">分析</button><div class="space"></div><button id="collapseTop" title="折叠 / 展开">⌃</button></div>
-<div id="topPanel"><div id="overview"><canvas id="mini"></canvas><div id="miniBar"><button id="less" data-icon="minus" title="缩小"></button><input id="magnification" type="range" min="-5" max="9" step=".01" value="0" aria-label="导航缩放"><button id="more" data-icon="plus" title="放大"></button><output id="scaleNum"></output></div></div><div id="history" hidden></div><div id="analysis" hidden></div></div>
-<div class="tabs" id="panelTabs"><button data-tab="regions">政区</button><button data-tab="layers">图层</button><button data-tab="items">对象</button><div class="space"></div><button id="tableBtn" title="打开属性表  F6" data-icon="table"></button></div>
-<div id="searchBox"><span data-icon="search"></span><input id="search" placeholder="搜索政区、对象或属性值" type="search"></div>
-<div id="list"></div><div class="addrow"><button id="addRegion">＋ 添加政区</button><button id="isolate">进入内部 ›</button><div class="space"></div><button id="newLayer" data-icon="stack" title="新建矢量图层"></button><button id="deleteItem" data-icon="bin" title="删除所选"></button></div>
-<div id="splitter"></div><div id="inspector"><h3>属性</h3><div id="properties"></div></div>
-</aside></main>
+<aside id="rightBank" class="bank">
+<div id="overview"><canvas id="mini"></canvas><div id="miniBar"><button id="less" data-icon="minus" title="缩小"></button><input id="magnification" type="range" min="-5" max="9" step=".01" value="0" aria-label="导航缩放"><button id="more" data-icon="plus" title="放大"></button><output id="scaleNum"></output></div></div>
+<div id="history"></div><div id="analysis"></div>
+<div id="regions" class="records">
+<div class="paneSearch"><span data-icon="search"></span><input id="search" placeholder="搜索各级政区" type="search"></div><div id="list" class="recordList"></div>
+<div class="addrow"><button id="addRegion">＋ 添加政区</button><button id="isolate">进入内部 ›</button><div class="space"></div><button id="regionRemove" title="移除所选政区" data-icon="bin"></button></div></div>
+<div id="layers" class="records"><div class="paneSearch"><span data-icon="search"></span><input id="layerSearch" placeholder="筛选图层" type="search"></div><div class="recordList" id="layerList"></div>
+<div class="addrow"><button id="newLayer" data-icon="stack">新建图层</button><div class="space"></div><button id="tableBtn" title="属性表 F6" data-icon="table"></button><button id="deleteItem" data-icon="bin" title="移除所选图层"></button></div></div>
+<div id="items" class="records"><div class="paneSearch"><span data-icon="search"></span><input id="itemSearch" placeholder="搜索地图对象与属性值" type="search"></div><div class="recordList" id="itemList"></div><div class="addrow"><button id="objectGrid" data-icon="table">属性表</button><div class="space"></div><button id="objectRemove" data-icon="bin" title="移除所选对象"></button></div></div>
+<div id="inspector"><h3>属性</h3><div id="properties"></div></div>
+</aside></main><div id="floatBank"></div><div id="dropCue" hidden></div><div hidden id="garage"><div id="reliefPanel"></div><div id="networkPanel"></div><div id="timePanel"></div><div id="layoutPanel"></div></div>
 <footer><button id="out" data-icon="minus"></button><button id="zoom" title="重置到 100%">100%</button><button id="in" data-icon="plus"></button><i></i><span id="point">X —　Y —</span><i></i><span id="status"></span><span id="hint"></span><button id="coords">本地平面</button><i></i><span id="pressure">指针 0%</span><meter id="meter" min="0" max="1" value="0"></meter><span id="load"></span></footer>
 <div hidden><button id="new"></button><button id="open"></button><button id="recover"></button><button id="help"></button></div>
 <div id="menu" hidden></div>
 <dialog id="modal"><h2 id="caption"></h2><div id="fields"></div><div class="buttons"><button id="cancel">取消</button><button id="accept" class="action">确定</button></div></dialog>
 <input id="choose" type="file" accept=".atlas,.json" hidden><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-<input id="dataFile" type="file" accept=".geojson,.json,.csv" hidden>
+<input id="heightFile" type="file" accept=".asc" hidden><input id="dataFile" type="file" accept=".geojson,.json,.csv" hidden>
 <script src="clipper.js"></script><script src="ridges.js"></script><script src="geometry.js"></script>
 <script src="studio.js"></script><script src="spatial.js"></script><script src="render.js"></script><script src="panels.js"></script><script src="editing.js"></script><script src="input.js"></script>
-<script src="exchange.js"></script><script src="datatable.js"></script><script src="workbench.js"></script><script src="files.js"></script>
+<script src="exchange.js"></script><script src="datatable.js"></script><script src="workbench.js"></script><script src="workspace.js"></script><script src="terrain.js"></script><script src="traffic.js"></script><script src="epochs.js"></script><script src="lettering.js"></script><script src="layout.js"></script><script src="example.js"></script><script src="files.js"></script>
 </body></html>

@@ -12,8 +12,11 @@ function geometryProperties(p,o){
  if(!o.type&&o.parent)button(row,'裁至上级',correctExtent);
  if(o.rings?.length)button(row,'区内统计',zonalDialog);
  if(o.type==='river')button(row,'反向',reverseLine);
+ if(!o.path&&o.pts?.length>=2)button(row,'沿线排字…',()=>letteringDialog(o));
+ if(['marker','label'].includes(o.type)||!o.type||o.type==='vector'&&pointObject(o))button(row,'标注位置…',()=>letteringDialog(o));
  if(o.type==='vector'){
   button(row,'图层样式',()=>{layer=activeVector=o.layerId;tab='layers';refresh()});
+  if(transportLayer(layerBy(o.layerId)))travelAttributes(p,o,layerBy(o.layerId));
   if(o.color)button(row,'还原图层色',()=>swap(o,{color:undefined}));
   field(p,'单独着色',o.color||layerBy(o.layerId).color,'color',v=>swap(o,{color:v}))
  }
@@ -78,7 +81,7 @@ function invalidateAnalysis(){
 function resetWorkspace(){
  selection.clear();activeVector='';selectedNode=null;miniCache=null;measureFixed=false;
  tableState={l:'all',q:'',sort:'',dir:1,picked:false,where:null,start:0};auditResults=null;
- showTable(false); $('workspace').value=side.hidden?'focus':'design'
+ resetDocumentUI()
 }
 function tableValue(o,key){
  if(key==='name')return geoName(o);if(key==='layer')return layerName(keyOf(o));
@@ -138,6 +141,8 @@ function tableFor(l,keep=false){
  Object.assign(tableState,{l,q:'',picked:keep,where:null,start:0,sort:'',global:false});showTable(true)
 }
 function showTable(on=$('dock').hidden){
+ if(on&&hiddenWorkspace)hideWorkspace();
+ if(panes&&!hiddenWorkspace&&panes.table!==on){panes.table=on;rememberWorkspace()}
  $('dock').hidden=!on;$('tableBtn').classList.toggle('on',on);
  if(on)renderTable()
 }
@@ -159,7 +164,7 @@ function renderTable(){
  const typing=document.activeElement?.id==='tableQuery',offset=$('tableQuery')?.selectionStart;
  const old=[root.scrollLeft,root.scrollTop];
  bar.replaceChildren();root.replaceChildren();
- const opts={all:'所有图层',...(auditResults?{audit:'检查结果'}:{}),...Object.fromEntries(doc.layers.filter(l=>!['reference','legend','land'].includes(l.id)).map(l=>[l.id,layerName(l.id)]))};
+ const opts={all:'所有图层',...(auditResults?{audit:'检查结果'}:{}),...Object.fromEntries(doc.layers.filter(l=>!['reference','legend','land','elevation'].includes(l.id)).map(l=>[l.id,layerName(l.id)]))};
  if(!Object.hasOwn(opts,s.l)){s.l='all';s.where=null}
  dropdown(bar,opts,s.l,v=>tableFor(v),'属性表图层');
  const search=el('input');search.id='tableQuery';search.placeholder='筛选属性…';search.value=s.q;search.type='search';bar.append(search);
