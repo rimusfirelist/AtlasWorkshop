@@ -4,6 +4,8 @@
     <SummaryInformation Description="Atlas Workshop" Manufacturer="Atlas Workshop" Codepage="936" />
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="已安装更高版本的 Atlas Workshop。" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Icon Id="AtlasWorkshop.ico" SourceFile="desktop/AtlasWorkshop.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AtlasWorkshop.ico" />
     <Property Id="INSTALLFOLDER" Secure="yes" />
     <Property Id="ATLASDRIVE" Secure="yes">
       <DirectorySearch Id="FindDrive" Path="D:\" Depth="0" />

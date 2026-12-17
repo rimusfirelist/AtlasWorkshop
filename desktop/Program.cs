@@ -26,9 +26,46 @@ sealed class Workspace : Form
     readonly RecentFiles recent=new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtlasWorkshop"));
     (string Token, string File)? opening;
     protected override bool ShowWithoutActivation => verify;
+    Icon? captionIcon,taskIcon;
+    [DllImport("user32.dll",EntryPoint="SendMessageW")]
+    static extern nint SendIcon(nint window,uint msg,nint size,nint icon);
+    [DllImport("user32.dll")]
+    static extern int GetSystemMetricsForDpi(int index,uint dpi);
+    void RefreshWindowIcons()
+    {
+        if(!IsHandleCreated)return;
+        void SetIcon(ref Icon? target,int metric,int kind)
+        {
+            int pixels=GetSystemMetricsForDpi(metric,(uint)DeviceDpi);
+            using var stream=typeof(Workspace).Assembly.GetManifestResourceStream("AtlasWorkshop.ico")!;
+            var next=new Icon(stream,pixels,pixels);
+            // WM_SETICON retains the handle. Keep both native sizes alive until replaced.
+            SendIcon(Handle,0x80,kind,next.Handle);
+            target?.Dispose();
+            target=next;
+        }
+        SetIcon(ref captionIcon,49,0); // SM_CXSMICON, ICON_SMALL
+        SetIcon(ref taskIcon,11,1);    // SM_CXICON, ICON_BIG
+    }
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        RefreshWindowIcons();
+    }
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        RefreshWindowIcons();
+    }
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        base.OnHandleDestroyed(e);
+        captionIcon?.Dispose();captionIcon=null;
+        taskIcon?.Dispose();taskIcon=null;
+    }
     public Workspace(string[] args)
     {
-        Text="Atlas Workshop v1.0.1   ·   绘图室（正式版）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
+        Text="Atlas Workshop v1.1  ·  跨平台预览";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
         verify=args.Contains("--verify");
         paintWorkspace=args.Contains("--paint");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));

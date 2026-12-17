@@ -21,3 +21,9 @@ tests/output/
 startup.txt
 recent-files.json
 check.png
+*.apk
+*.idsig
+*.p12
+*.jks
+*.keystore
+preview-password.txt

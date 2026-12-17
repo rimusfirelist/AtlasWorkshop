@@ -7,11 +7,13 @@
    <Nullable>enable</Nullable>
    <ImplicitUsings>enable</ImplicitUsings>
    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-   <Version>1.0.1</Version>
-   <InformationalVersion>v$(Version)</InformationalVersion>
+   <Version>1.1.0</Version>
+   <InformationalVersion>v$(Version)-preview.1</InformationalVersion>
+   <ApplicationIcon>AtlasWorkshop.ico</ApplicationIcon>
    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
  </PropertyGroup>
  <ItemGroup>
+   <EmbeddedResource Include="AtlasWorkshop.ico" LogicalName="AtlasWorkshop.ico" />
    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3405.78"/>
    <Content Include="../web/**/*" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
  </ItemGroup>
