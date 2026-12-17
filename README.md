@@ -1,5 +1,9 @@
 # Atlas Workshop 绘图室 v1.0.1 · 正式版
 
+[下载 Windows x64 安装包（MSI，57.7 MB）](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.1/AtlasWorkshop-v1.0.1-x64.msi) · [v1.0.1 更新说明与 SHA-256 校验值](https://github.com/rimusfirelist/AtlasWorkshop/releases/tag/v1.0.1)
+
+安装只需下载 `AtlasWorkshop-v1.0.1-x64.msi`。安装包包含 .NET 桌面运行时、五份练习地图和图文说明，系统需有 Microsoft Edge WebView2 Runtime。该版本未签名。更新前请保存工程并关闭绘图室，安装向导会检测旧版并沿用原目录。
+
 本仓库提供正式版源码、构建脚本、测试和图文说明。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
 [笔刷、取样与政区图层](BRUSHES.md) · [工作区与专业工具](STUDIO.md) · [绘图操作指南](WORKFLOW.md) · [工程格式](FORMAT.md) · [第三方组件](THIRD_PARTY.md)
@@ -85,7 +89,7 @@ dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 
 ### 在本机构建安装包
 
-使用 Windows x64、PowerShell 7 和 .NET 8 SDK。在仓库根目录运行以下命令。首次构建从 NuGet 还原本项目的依赖、WiX 5.0.2 和 UI 扩展。后续可在依赖齐备时加 `-Offline`。仓库只提供源码与文档，不发布安装包。
+使用 Windows x64、PowerShell 7 和 .NET 8 SDK。在仓库根目录运行以下命令。首次构建从 NuGet 还原本项目的依赖、WiX 5.0.2 和 UI 扩展。后续可在依赖齐备时加 `-Offline`。预构建的安装包随 [GitHub Releases](https://github.com/rimusfirelist/AtlasWorkshop/releases) 发布。
 
 ```powershell
 ./installer/build.ps1
