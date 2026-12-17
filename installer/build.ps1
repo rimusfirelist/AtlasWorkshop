@@ -65,7 +65,7 @@ try {
     [void]$xml.AppendLine('</DirectoryRef><ComponentGroup Id="Payload">' + ($refs -join "`n") + '</ComponentGroup></Fragment></Wix>')
     $payload = Join-Path $work Payload.wxs
     Set-Content -LiteralPath $payload -Value $xml.ToString() -Encoding utf8
-    $out = Join-Path $PWD "dist/AtlasWorkshop-$version-x64.msi"
+    $out = Join-Path $PWD "dist/AtlasWorkshop-v$version-x64.msi"
     & $wix build -arch x64 -culture zh-CN -ext $ui -d "App=$app" -d "Version=$version" -pdbtype none -intermediatefolder (Join-Path $work wix) -o $out installer/Atlas.wxs $payload
     if ($LASTEXITCODE) {throw 'MSI build failed'}
     $html = Get-Content -LiteralPath web/guide/index.html -Raw -Encoding utf8
@@ -74,7 +74,7 @@ try {
         $image = Join-Path $PWD ('web/guide/' + $m.Groups[1].Value)
         'src="data:image/webp;base64,' + [Convert]::ToBase64String([IO.File]::ReadAllBytes($image)) + '"'
     })
-    Set-Content -LiteralPath "dist/AtlasWorkshop-$version-Guide.html" -Value $portable -Encoding utf8
+    Set-Content -LiteralPath "dist/AtlasWorkshop-v$version-Guide.html" -Value $portable -Encoding utf8
     Write-Output $app
     Get-FileHash -LiteralPath $out -Algorithm SHA256 | Format-List
 } finally { Pop-Location }

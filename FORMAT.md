@@ -1,6 +1,6 @@
 # 工程接口 v3
 
-0.5 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
+Atlas Workshop v1.0.0 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
 
 `.atlas` 使用 UTF-8 JSON。可以在任意环境生成，再用文件选择器打开。下面是一个可直接保存为 .atlas 的例子。
 
@@ -71,11 +71,11 @@ web/toolbar.js 管理绘制入口和控制点操作，web/context.js 管理上�
 
 工程对象从 snapshot() 导出，经 checkDocument() 检查后可交给 loadProject()。这些函数属于编辑器内部接口，后续版本可能调整。第三方工具建议交换带格式版本的 JSON。
 
-## 0.6.3 示例讲解
+## 示例讲解
 
 示例工程可带 `lesson`，其中 `key` 对应内置主题，`steps` 为 `[x, y, 标题, 操作, 预期结果]` 数组，坐标用地图单位。讲解只作为纯文字显示。无法识别的主题或不合格式的讲解不会显示。讲解随工程保存，当前阅读进度只保留在本次打开期间。导出地图和版面均不包含提示。
 
-## 0.6.1 画笔与归属
+## 画笔与归属
 
 - 工程级可选字段 `annotationBrushes` 保存地表画笔定义。每个定义有 `id`、`name`、`style`、`color`、`spacing`、`diam`，以及可选的自绘 `tip`。笔尖为分笔记录的整数点列，坐标范围 0 至 32。图案以中心为原点生成相对路径。每支最多 24 笔、共 80 个点，每个工程最多 256 支。
 - 自定义地表面仍为 `pattern`，通过 `brushId` 引用工程画笔。对象保留基础纹理、颜色和间距，便于旧版读取。旧版无法还原自绘笔尖。相同图案的画笔按 ID 区分。工程内所有年代共享画笔定义。

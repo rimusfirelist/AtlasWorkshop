@@ -1,6 +1,6 @@
 # 画笔、橡皮与政区图层
 
-Atlas Workshop 0.6.3 · 开发中
+Atlas Workshop v1.0.0 · 正式版
 
 ## 先画一段穿过森林的公路
 
