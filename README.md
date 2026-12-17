@@ -1,10 +1,14 @@
-# Atlas Workshop 绘图室 0.5 · 开发中
+# Atlas Workshop 绘图室 0.5.1 · 开发中
 
 本仓库提供源码、测试和开发文档。界面、工程格式与绘制行为仍可能调整。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
 [工作区与专业工具](STUDIO.md) · [绘图操作指南](WORKFLOW.md) · [工程格式](FORMAT.md) · [第三方组件](THIRD_PARTY.md)
 
 这是一款面向虚构世界与本地平面地图的离线矢量编辑器。可绘制海岸、地貌和政区，管理空间数据，推演水文与交通，比较不同年代并制作多图框版面。支持 v1、v2 与 v3 工程，保存统一采用 v3。较旧的程序可能无法读取新增符号，请另存副本后再编辑。
+
+## 0.5.1 输入修复
+
+修复部分数位板驱动在启动或切换窗口时反复弹出 `OpenMem failed. Err=5` 的问题。默认模式使用 Windows 标准笔事件，启动和取消设置时不会主动连接 WinTab。需要 WinTab 时，在「数位板 → 输入来源」选择后确认。该选择只在本次运行有效，重新启动会恢复自动模式。
 
 ## 这一版能做什么
 
@@ -47,7 +51,7 @@
 
 「数位板」提供轻重笔测试、最细比例和曲线控制。笔压在 Pointer Events 通道下随每个样点采集，支持浏览器提供的合并事件。Windows Ink 和能向系统报告标准笔事件的驱动可用这条通道。
 
-桌面版「自动」优先使用标准笔事件。WinTab 读取系统上下文返回的压力范围，将压力归一化后与最近的系统光标事件匹配。驱动只输出鼠标位置时，可选择 WinTab，并保持驱动提供系统鼠标事件。单纯的鼠标事件不含笔压。切到「鼠标」可使用固定笔径。程序不修改全局驱动设置。
+桌面版「自动」使用标准笔事件和鼠标输入。WinTab 读取系统上下文返回的压力范围，将压力归一化后与最近的系统光标事件匹配。驱动只输出鼠标位置时，可选择 WinTab，并保持驱动提供系统鼠标事件。单纯的鼠标事件不含笔压。切到「鼠标」可使用固定笔径。程序不修改全局驱动设置。
 
 ## 构建 Windows x64 版
 
@@ -64,6 +68,7 @@ dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 ```powershell
 npm install --no-save --package-lock=false playwright
 node tests/desktop.cjs
+node tests/pen-input.cjs
 node tests/drawing.cjs
 node tests/workflow.cjs
 node tests/spatial.cjs

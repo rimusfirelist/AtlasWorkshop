@@ -51,21 +51,22 @@ $('operation').onchange=()=>{if(tool==='border')ink.style=$('operation').value;i
 $('stylus').onclick=()=>{tablet.enabled=!tablet.enabled;savePrefs();settings()};
 $('curved').onclick=()=>{smoothEdge=!smoothEdge;if(vertices.length)notePath();settings();overlay()};
 function tabletFields(a){
- let opts={auto:'自动 · 笔事件优先',ink:'Windows Ink / 标准笔',off:'鼠标 · 固定笔径'};
- if(host)opts.wintab='WinTab · 桌面驱动';
+ let opts={auto:'自动 · 标准笔与鼠标',ink:'Windows Ink / 标准笔',off:'鼠标 · 固定笔径'};
+ if(host)opts.wintab='WinTab · 仅本次运行';
  let driver=field(a,'输入来源',tablet.driver,'select',null,opts),min=field(a,'最细比例',tablet.low,'range',null,{min:.03,max:1,step:.01}),pow=field(a,'压感曲线',tablet.gamma,'range',null,{min:.25,max:2.5,step:.05});
  note(a,'压感曲线小于 1 时，轻笔更容易变粗。将笔悬停或轻压在下方测试区内。');
  let bar=el('meter');bar.id='probe';bar.style.width='100%';a.append(bar);
  let p=el('p','',penStatus);a.append(p);let test=el('div','','轻压或拖动测试');test.style.cssText='height:90px;background:#17232b;border:1px dashed #537477;text-align:center;padding:30px;touch-action:none';a.append(test);
  let probe=e=>{e.preventDefault();let v=readPressure(e,driver.value);bar.value=v;p.textContent=e.pointerType+' · '+Math.round(v*100)+'% · '+penStatus};test.onpointermove=probe;test.onpointerdown=probe;
- driver.onchange=()=>host?.postMessage({cmd:'driver',value:driver.value});
- $('modal').addEventListener('close',()=>host?.postMessage({cmd:'driver',value:tablet.driver}),{once:true});
- note(a,host?'WinTab 使用已安装驱动的压力通道，坐标沿用系统光标。该模式下应启用驱动的鼠标事件。':'浏览器版使用标准笔事件。桌面版可切换 WinTab。');
+ note(a,host?'自动模式使用 Windows 标准笔输入。若没有压感，可手动选 WinTab，确认后生效，再打开此处测试。下次启动恢复标准笔输入。':'浏览器版使用标准笔事件。桌面版可切换 WinTab。');
  return {
-  reset(){driver.value='auto';min.value=.2;pow.value=1;min.oninput();pow.oninput();driver.onchange()},
+  reset(){driver.value='auto';min.value=.2;pow.value=1;min.oninput();pow.oninput()},
   commit(){
-   if(tablet.driver!==driver.value)tablet.enabled=driver.value!=='off';
-   tablet.driver=driver.value;tablet.low=min.read();tablet.gamma=pow.read();savePrefs();settings()
+   if(tablet.driver!==driver.value){
+    tablet.enabled=driver.value!=='off';tablet.driver=driver.value;winPressure=winStamp=0;
+    host?.postMessage({cmd:'driver',value:tablet.driver})
+   }
+   tablet.low=min.read();tablet.gamma=pow.read();savePrefs();settings()
   }
  }
 }

@@ -21,12 +21,12 @@ sealed class Workspace : Form
     readonly string? source;
     readonly bool verify;
     bool dirty,ready;
-    string driver="ink";
+    string? driver;
     string? lastPath;
     protected override bool ShowWithoutActivation => verify;
     public Workspace(string[] args)
     {
-        Text="Atlas Workshop 0.5   ·   绘图室（开发中）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
+        Text="Atlas Workshop 0.5.1   ·   绘图室（开发中）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
         verify=args.Contains("--verify");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));
         if(source==null)
@@ -39,15 +39,41 @@ sealed class Workspace : Form
                     source=Path.Combine(AppContext.BaseDirectory,name);
             }
         }
+        if(source!=null&&File.Exists(source))lastPath=Path.GetDirectoryName(Path.GetFullPath(source));
         if(!verify)WindowState=FormWindowState.Maximized;
         else {ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-16000,-16000);}
         Controls.Add(web);Shown+=Init;FormClosed+=(_,_)=>{tablet.Dispose();web.Dispose();};
-        Activated+=(_,_)=>tablet.Activate(true);
-        Deactivate+=(_,_)=>tablet.Activate(false);
+        Activated+=(_,_)=>SetTabletFocus(true);
+        Deactivate+=(_,_)=>SetTabletFocus(false);
         FormClosing+=(_,e)=>{if(!verify&&dirty&&MessageBox.Show(this,"还有未保存的修改。仍要关闭吗？","绘图室",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)e.Cancel=true;};
     }
     void Send(object data)=>web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data));
     void Log(string msg){if(verify)File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"check.log"),msg+Environment.NewLine);}
+    // The vendor DLL can show a blocking native dialog even on the first WTInfo call.
+    // Only an explicit WinTab selection in this session may enter that DLL.
+    void SelectDriver(string? request)
+    {
+        string next=request switch {
+            "wintab" when ready&&!verify=>"wintab",
+            "off"=>"off", "ink"=>"ink", _=>"auto"
+        };
+        if(next==driver)return;
+        if(driver=="wintab")tablet.Dispose();
+        driver=next;
+        string state=next switch {
+            "wintab"=>tablet.Start(Handle),
+            "off"=>"鼠标 · 固定笔径",
+            _=>"Windows Ink / 标准笔事件"
+        };
+        if(next=="wintab"&&!tablet.Connected)driver="auto";
+        Send(new{type="status",text=state,driver});Log(state);
+    }
+    void SetTabletFocus(bool active)
+    {
+        if(driver!="wintab"||!tablet.Connected||tablet.Activate(active))return;
+        SelectDriver("auto");
+        Send(new{type="error",text="WinTab 连接中断，已切回标准笔输入"});
+    }
     async void Init(object? sender,EventArgs e)
     {
         try
@@ -109,10 +135,7 @@ sealed class Workspace : Form
                     break;
                 case "dirty":dirty=obj.GetProperty("value").GetBoolean();break;
                 case "driver":
-                    driver=obj.GetProperty("value").GetString()??"auto";
-                    tablet.Dispose();
-                    var state=driver is "auto" or "wintab"?tablet.Start(Handle):"标准笔事件";
-                    Send(new{type="status",text=state});Log(state);break;
+                    SelectDriver(obj.GetProperty("value").GetString());break;
                 case "save":
                     var name=Path.GetFileName(obj.GetProperty("name").GetString());
                     using(var pick=new SaveFileDialog{FileName=name,Filter="Atlas Workshop 工程 (*.atlas)|*.atlas",AddExtension=true,DefaultExt="atlas",OverwritePrompt=true,InitialDirectory=lastPath})
@@ -132,6 +155,7 @@ sealed class Workspace : Form
     async Task Verify()
     {
         await Task.Delay(1200);
+        Log($"WinTab native context: {tablet.Connected}");
         Log(await web.ExecuteScriptAsync("JSON.stringify([doc.title,doc.features.length,doc.regions.length,W,H,tablet.driver,penStatus])"));
         await using var output=File.Create(Path.Combine(AppContext.BaseDirectory,"check.png"));
         await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,output);
@@ -139,7 +163,7 @@ sealed class Workspace : Form
     }
     protected override void WndProc(ref Message m)
     {
-        if(m.Msg==Tablet.Message&&ready&&tablet.Read(m.LParam,m.WParam) is double force)
+        if(m.Msg==Tablet.Message&&ready&&driver=="wintab"&&tablet.Read(m.LParam,m.WParam) is double force)
             Send(new{type="pressure",value=force});
         base.WndProc(ref m);
     }

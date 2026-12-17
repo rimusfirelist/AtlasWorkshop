@@ -12,6 +12,8 @@ internal sealed class Tablet : IDisposable
     const uint X = 0x80, Y = 0x100, Pressure = 0x400;
     IntPtr handle;
     int min, max;
+    bool inDriver;
+    public bool Connected=>handle!=IntPtr.Zero;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
     struct Context
@@ -64,19 +66,30 @@ internal sealed class Tablet : IDisposable
         catch(Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or InvalidOperationException)
         {return "WinTab 不可用，使用标准笔事件";}
     }
-    public void Activate(bool on)
+    public bool Activate(bool on)
     {
-        if(handle==IntPtr.Zero)return;
-        WTEnable(handle,on);if(on)WTOverlap(handle,true);
+        // A native error dialog dispatches activation messages before the call returns.
+        // Re-entering WTEnable from those messages can start an endless dialog loop.
+        if(!Connected||inDriver)return true;
+        inDriver=true;
+        try { return WTEnable(handle,on)&&(!on||WTOverlap(handle,true)); }
+        finally { inDriver=false; }
     }
     public double? Read(IntPtr context,IntPtr serial)
     {
-        if(handle==IntPtr.Zero||context!=handle||!WTPacket(handle,unchecked((uint)serial.ToInt64()),out var packet))return null;
-        return Math.Clamp(((double)packet.Pressure-min)/(max-min),0,1);
+        if(!Connected||inDriver||context!=handle)return null;
+        inDriver=true;
+        try
+        {
+            if(!WTPacket(handle,unchecked((uint)serial.ToInt64()),out var packet))return null;
+            return Math.Clamp(((double)packet.Pressure-min)/(max-min),0,1);
+        }
+        finally { inDriver=false; }
     }
     public void Dispose()
     {
-        if(handle!=IntPtr.Zero)WTClose(handle);
+        var previous=handle;
         handle=IntPtr.Zero;
+        if(previous!=IntPtr.Zero)WTClose(previous);
     }
 }

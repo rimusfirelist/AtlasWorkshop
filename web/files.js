@@ -214,8 +214,10 @@ $('save').onclick=async()=>{
   if(revision===pathRevision&&doc===base&&spaceSignature===baseLayout){dirty=false;refresh()}toast('工程已保存')
  }catch(e){if(e.name!=='AbortError')toast('未能保存，请选择可写入位置')}
 };
-function savePrefs(){try{localStorage.setItem('atelier.preferences',JSON.stringify(tablet))}catch{}}
+function savePrefs(){try{localStorage.setItem('atelier.preferences',JSON.stringify({...tablet,driver:tablet.driver==='wintab'?'auto':tablet.driver}))}catch{}}
 try{Object.assign(tablet,JSON.parse(localStorage.getItem('atelier.preferences'))||{})}catch{}
+// A previous session's native driver setting must not eagerly load a vendor DLL on startup.
+if(!['ink','auto','off'].includes(tablet.driver))tablet.driver='auto';
 $('new').onclick=()=>modal('新建地图',a=>{
  const title=field(a,'地图名称','未命名地图','text'),width=field(a,'宽度',1600,'number',null,{min:50,max:50000}),height=field(a,'高度',1100,'number',null,{min:50,max:50000}),km=field(a,'千米 / 单位',1,'number',null,{min:.0001,max:5000});
  if(dirty)note(a,'当前有未保存的修改，创建新图会替换画布。请先保存需要的工程。');
@@ -281,8 +283,12 @@ $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
 },'返回');
 if(host)host.addEventListener('message',e=>{
  const m=e.data;
- if(m.type==='pressure'){winPressure=m.value;winStamp=performance.now()}
- if(m.type==='status'){penStatus=m.text;$('tablet').title=m.text;if(tablet.driver==='wintab')toast(m.text)}
+ if(m.type==='pressure'&&tablet.driver==='wintab'){winPressure=m.value;winStamp=performance.now()}
+ if(m.type==='status'){
+  const native=tablet.driver==='wintab';winStamp=winPressure=0;
+  if(m.driver)tablet.driver=m.driver;
+  penStatus=m.text;$('tablet').title=m.text;if(native)toast(m.text)
+ }
  if(m.type==='loaded'){try{loadProject(JSON.parse(m.data))}catch(err){toast(err.message)}}
  if(m.type==='saved'){if(savedStamp?.revision===pathRevision&&savedStamp.doc===doc&&savedStamp.layout===spaceSignature){dirty=false;refresh()}toast('工程已写入 · '+m.name);savedStamp=null}
  if(m.type==='error')toast(m.text)

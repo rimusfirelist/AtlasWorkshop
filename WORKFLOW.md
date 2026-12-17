@@ -1,4 +1,4 @@
-# Atlas Workshop 0.5 操作指南
+# Atlas Workshop 0.5.1 操作指南
 
 ## 从道路开始试画
 

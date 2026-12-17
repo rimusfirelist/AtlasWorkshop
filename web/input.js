@@ -1,6 +1,6 @@
 function readPressure(e,mode=tablet.driver){
  if(mode==='off')return 1;
- if((mode==='auto'||mode==='wintab')&&performance.now()-winStamp<110&&winPressure>0&&(mode==='wintab'||e.pointerType!=='pen'||e.pressure===.5))return winPressure;
+ if(mode==='wintab'&&performance.now()-winStamp<110&&winPressure>0)return winPressure;
  return e.pointerType==='pen'?clamp(e.pressure||.01,.01,1):1
 }
 function radius(e,k){
