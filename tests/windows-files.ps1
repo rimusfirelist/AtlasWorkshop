@@ -78,6 +78,16 @@ foreach($dir in $old,$new){[IO.File]::WriteAllBytes((Join-Path $dir 'AtlasWorksh
 # Open the copy in a normal session. The read-only validation engine cannot run
 # either of the embedded script actions. Never run the INSTALL or ExecuteAction sequences.
 $session=$wi.OpenPackage($fixture,0)
+foreach($action in 'FindRelatedProducts','AppSearch'){
+    Confirm-AtlasTest ($session.DoAction($action) -eq 1) "Failed $action"
+}
+if($session.Property('WIX_UPGRADE_DETECTED')){
+    $exe=$wi.ComponentPath($session.Property('WIX_UPGRADE_DETECTED').Split(';')[0],'{7047E498-ABE2-5A0F-BBC8-0DC96A14AF7A}')
+    if($exe -and (Test-Path -LiteralPath $exe -PathType Leaf)){
+        Confirm-AtlasTest ($session.Property('COMPONENTDIR') -eq [IO.Path]::GetDirectoryName($exe)+'\') 'MSI component locator did not resolve the existing editor directory'
+        Write-Output 'PASS discovered installed editor by component key path'
+    }
+}
 $session.Property('INSTALLFOLDER')=$old
 foreach($action in 'CostInitialize','FileCost','CostFinalize'){
     Confirm-AtlasTest ($session.DoAction($action) -eq 1) "Failed $action"

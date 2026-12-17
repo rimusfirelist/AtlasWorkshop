@@ -14,7 +14,9 @@
     <!-- The executable's MSI component has kept this GUID since the first installer.
          Use its registered directory when the InstallDir value has been lost. -->
     <Property Id="COMPONENTDIR" Secure="yes">
-      <ComponentSearch Id="InstalledEditor" Guid="{7047E498-ABE2-5A0F-BBC8-0DC96A14AF7A}" Type="directory" />
+      <!-- The component key path is a file. Without a FileSearch signature
+           Windows Installer returns its containing directory. -->
+      <ComponentSearch Id="InstalledEditor" Guid="{7047E498-ABE2-5A0F-BBC8-0DC96A14AF7A}" Type="file" />
     </Property>
     <SetProperty Id="PREVIOUSDIR" Action="RecoverInstallFolder" Value="[COMPONENTDIR]" After="AppSearch" Sequence="both" Condition="(WIX_UPGRADE_DETECTED OR Installed) AND NOT PREVIOUSDIR AND COMPONENTDIR" />
     <SetProperty Id="INSTALLFOLDER" Action="RestoreInstallFolder" Value="[PREVIOUSDIR]" After="RecoverInstallFolder" Sequence="both" Condition="(WIX_UPGRADE_DETECTED OR Installed) AND PREVIOUSDIR AND NOT INSTALLFOLDER" />

@@ -24,7 +24,7 @@ $upgradeCode='{5D6583B7-FD7E-4D85-9E33-1A68FD0B961C}'
 $version=Get-AtlasValue "SELECT Value FROM Property WHERE Property='ProductVersion'"
 Confirm-AtlasRow "SELECT * FROM Upgrade WHERE UpgradeCode='$upgradeCode' AND VersionMax='$version' AND ActionProperty='WIX_UPGRADE_DETECTED'"
 Confirm-AtlasRow "SELECT * FROM Upgrade WHERE UpgradeCode='$upgradeCode' AND VersionMin='$version' AND ActionProperty='WIX_DOWNGRADE_DETECTED'"
-Confirm-AtlasRow "SELECT * FROM CompLocator WHERE ComponentId='{7047E498-ABE2-5A0F-BBC8-0DC96A14AF7A}'"
+Confirm-AtlasRow "SELECT * FROM CompLocator WHERE ComponentId='{7047E498-ABE2-5A0F-BBC8-0DC96A14AF7A}' AND Type=1"
 Confirm-AtlasRow "SELECT * FROM Component WHERE ComponentId='{7047E498-ABE2-5A0F-BBC8-0DC96A14AF7A}' AND Directory_='INSTALLFOLDER'"
 Confirm-AtlasRow "SELECT * FROM ControlEvent WHERE Dialog_='AtlasUpgradeDlg' AND Control_='Update' AND Event='EndDialog' AND Argument='Return'"
 Confirm-AtlasRow "SELECT * FROM ControlEvent WHERE Dialog_='AtlasUpgradeDlg' AND Control_='Back' AND Argument='InstallDirDlg'"
