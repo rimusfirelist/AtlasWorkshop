@@ -295,7 +295,7 @@ function drawRulers(c){
 }
 const clickId=k=>()=>$(k).click();
 const menuSpec={
- '文件':[['新建地图…','Ctrl+N',clickId('new')],['打开示例 · 双湾群岛','',()=>openExample()],['文档设置…','Ctrl+Alt+P',()=>documentDialog()],['打开工程…','Ctrl+O',clickId('open')],['保存工程…','Ctrl+S',clickId('save')],['恢复自动草稿','',clickId('recover')],null,['置入参考图…','',clickId('imageFile')],['导入矢量或 CSV…','',clickId('dataFile')],['导出要素与属性…','',exportData],['页面排版…','',()=>openSheet()],['导出地图…','Ctrl+E',clickId('export')]],
+ '文件':[['新建地图…','Ctrl+N',clickId('new')],['打开示例工程…','',()=>openExample()],['文档设置…','Ctrl+Alt+P',()=>documentDialog()],['打开工程…','Ctrl+O',clickId('open')],['保存工程…','Ctrl+S',clickId('save')],['恢复自动草稿','',clickId('recover')],null,['置入参考图…','',clickId('imageFile')],['导入矢量或 CSV…','',clickId('dataFile')],['导出要素与属性…','',exportData],['页面排版…','',()=>openSheet()],['导出地图…','Ctrl+E',clickId('export')]],
  '编辑':[['撤销','Ctrl+Z',clickId('undo')],['重做','Ctrl+Shift+Z',clickId('redo')],null,['复制所选对象','Ctrl+J',duplicateObjects],['删除对象','Del',removeSelected],['取消选择','Ctrl+D',highlightNone],null,['直接选择节点','A',()=>chooseTool('node')],['断开线段','',splitAtNode],['反转方向','',reverseLine],['简化线段…','',simplifyDialog],['首选项…','Ctrl+K',()=>preferencesDialog()],['数位板与笔刷…','',clickId('tablet')]],
  '地图':[['坐标与比例…','',coordsDialog],['用测线校准…','',calibrate],['平面格网…','Ctrl+G',gridDialog],['显示河流方向','',toggleArrows],null,['图例设置','K',()=>chooseTool('legend')],['地图整饰…','',pageDialog],['添加视野书签…','',clickId('mark')]],
  '图层':[['新建矢量图层…','Ctrl+L',()=>newLayerDialog()],['添加政区…','',clickId('addRegion')],['沿线划分政区','X',()=>chooseTool('split')],['进入下级政区','',clickId('isolate')],['返回世界','',()=>enter('')],null,['打开属性表','F6',()=>showTable(true)],['按字段筛选…','',()=>{showTable(true);filterDialog()}],['批量赋值…','',batchDialog]],
@@ -303,7 +303,7 @@ const menuSpec={
  '制作':[['推演高程…','',()=>generateDEM()],['导入 ASC 高程…','',clickId('heightFile')],['雕刻高程','Y',()=>chooseTool('elevate')],['提取等高线…','',()=>doc.dem?contourDialog():toast('请先建立高程')],['生成河网…','',()=>doc.dem?flowDialog():toast('请先建立高程')],['汇水区与分水界','O',()=>chooseTool('pour')],null,['交通网络','',()=>revealPane('networkPanel')],['年代地图','',()=>revealPane('timePanel')],['沿线排字…','',()=>active()?.pts?.length>=2?letteringDialog(active()):toast('请先选中线对象')],['页面排版…','',()=>openSheet()]],
  '视图':[['适合窗口','F',fit],['定位所选对象','',locateSelection],['实际大小','100%',clickId('zoom')],['标尺','Ctrl+R',toggleRulers],['切换格网',"Ctrl+'",clickId('gridOn')],['智能吸附','',clickId('snapOn')]],
  '窗口':[],
- '帮助':[['操作指南','',clickId('help')],['查找命令…','Ctrl+F',()=>commandPalette()]]
+ '帮助':[['图文使用说明','',()=>openGuide()],['打开示例工程…','',()=>openExample()],['操作指南','',clickId('help')],['查找命令…','Ctrl+F',()=>commandPalette()]]
 };
 function commandList(root,list,search=false){
  if(list===menuSpec['窗口'])list=windowCommands();

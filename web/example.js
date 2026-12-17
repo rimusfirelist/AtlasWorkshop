@@ -64,4 +64,3 @@ function exampleMap(){
   title(894,391,260,'图例与交通',20),{id:id(),kind:'legend',x:895,y:445,w:236,h:347,link:frame.id}]};
  return m
 }
-function openExample(){guard(()=>{loadProject(exampleMap());loadWorkspace('design');resize();fit();toast('示例地图 · 可自由编辑并另存')})}

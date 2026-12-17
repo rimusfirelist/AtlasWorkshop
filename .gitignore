@@ -1,4 +1,7 @@
 .packages/
+.wix/
+*.wixpdb
+*.msi
 **/bin/
 **/obj/
 dist/

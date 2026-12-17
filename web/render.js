@@ -395,6 +395,6 @@ function paint(){
  $('scale').innerHTML=n+' km<i style="width:'+len+'px"></i>';$('scale').style.right=doc.corner==='br'?'auto':'18px';$('scale').style.left=doc.corner==='br'?'18px':'auto';
  $('scale').hidden=doc.page?.scale===false;
  $('docZoom').textContent=' @ '+nice(view.s*100,1)+'%';
- updateNavigator();queueOther();
+ updateNavigator();queueOther();positionLesson();
  $('load').textContent=Math.round(performance.now()-st)+' ms';$('zoom').textContent=+(view.s*100).toFixed(1)+'%';
 }

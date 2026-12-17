@@ -1,0 +1,35 @@
+.lessonHead,.lessonNav{display:flex;align-items:center;gap:6px}
+.lessonHead h2{flex:1;font-size:15px;background:transparent;border:0}
+.lessonHead b{flex:1;color:#a4d1ff;white-space:pre;font-weight:500}
+.lessonHead button{margin-right:9px;color:#c4cbd1}
+.examplesWindow{width:min(870px,94vw);padding-bottom:18px}
+.examplesWindow>p{margin:4px 18px 16px;color:#c6c9cf}
+.exampleList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 18px;gap:12px}
+.exampleCard{display:grid;grid-template-columns:1fr auto;gap:8px;justify-items:start;text-align:left;padding:0 0 11px;overflow:hidden;white-space:normal;background:#24262a;border:1px solid #111;border-radius:5px}
+.exampleCard:hover,.exampleCard:focus-visible{background:#2a4156;border-color:#83bcff}
+.exampleCard img,.exampleCard small{grid-column:1/-1}
+.exampleCard img{width:100%;aspect-ratio:1.7;object-fit:cover}
+.exampleCard strong{padding-left:12px;font-size:15px;color:#fafafa}
+.exampleCard span{color:#a4d1ff;padding-right:12px}
+.exampleCard small{padding-left:12px;color:#c5cbd4;font-size:12px}
+.exampleGuide{display:flex;flex-direction:column;background:#2b3036;border:1px dashed #687887;color:#c3d4e5}
+.exampleGuide strong{font-size:16px;margin-bottom:6px;color:#a4d1ff}
+.manualWindow{width:min(1170px,94vw);height:min(960px,92vh);overflow:hidden}
+.manualWindow iframe{width:100%;height:calc(100% - 46px);border:0;display:block;color-scheme:light}
+.mapLesson{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.lessonNote,.lessonMini{position:absolute;pointer-events:auto;box-shadow:0 4px 16px #12283933;background:#202831f7;color:#f3f5f7;border:1px solid #112332;border-radius:6px}
+.lessonMini{top:12px;left:12px;padding:6px 12px}
+.lessonNote{width:min(263px,calc(100% - 28px));max-height:calc(100% - 32px);overflow:auto;padding:9px 14px 12px;font-size:13px;line-height:1.55}
+.lessonNote strong{display:block;font-size:16px;margin:3px 0 6px}
+.lessonNote p{margin:5px 0;color:#f1f3f5}
+.lessonNote p+p{color:#a4d1e4;font-size:12px}
+.lessonNote button{font-size:12px;padding:4px 7px;color:inherit;margin:0;background:#394652}
+.lessonNote button:hover{background:#4e657a}
+.lessonNote button.action{background:#1664bb}
+.lessonNote .lessonHead button,.lessonNav button:first-child{background:transparent;color:#bccdda}
+.lessonNav{margin-top:10px}
+.lessonNav button:first-child{margin-right:auto}
+.lessonLine,.lessonDot{position:absolute;background:#153d60;box-shadow:0 0 0 1px #fffd}
+.lessonLine{height:1px;transform-origin:left}
+.lessonDot{width:14px;height:14px;transform:translate(-50%,-50%);border-radius:50%;background:transparent;border:2px solid #153d60;box-shadow:0 0 0 1px white,inset 0 0 0 1px white}
+@media(max-width:870px),(max-height:670px){.exampleList{grid-template-columns:repeat(2,minmax(0,1fr))}.exampleCard img{aspect-ratio:2.5}.exampleCard small{display:none}}

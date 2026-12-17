@@ -1,3 +1,4 @@
+@import url("lessons.css");
 *{box-sizing:border-box}
 :root{color-scheme:dark;--panel:#333;--bar:#303030;--black:#191919;--edge:#484848;--low:#262626;--text:#e1e1e1;--dim:#b9b9b9;--accent:#83bcff;--sel:#3b5670;--side:310px;--prop:34%;--table:248px;font:12px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--text);background:var(--low)}
 body{margin:0;display:flex;flex-direction:column;height:100dvh;overflow:hidden;user-select:none;font-variant-numeric:tabular-nums;min-width:770px}

@@ -57,6 +57,7 @@ function fit(){let r=reg(scope);let [x,y,w,h]=doc.bounds;frame(r?.rings.length?a
 function zoomAt(f,x=W/2,y=H/2){let [u,v]=world(x,y);view.s=clamp(view.s*f,.005,700);view.x=u-(x-W/2)/view.s;view.y=v-(y-H/2)/view.s;fastView()}
 let actual=null,idleRedraw=0;
 function fastView(){
+ positionLesson();
  if(!actual)return requestPaint();
  let n=view.s/actual.s;
  canvas.style.transform='translate('+((actual.x-view.x)*view.s+W/2*(1-n))+'px,'+((actual.y-view.y)*view.s+H/2*(1-n))+'px) scale('+n+')';

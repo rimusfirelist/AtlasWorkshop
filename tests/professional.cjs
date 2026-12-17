@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);
   const ev=f=>p.evaluate(f),btn=name=>p.getByRole('button',{name,exact:true}).first().click(),area=name=>p.click('[data-space='+name+']');
   const shot=async n=>{await p.waitForTimeout(210);await p.screenshot({path:'dist/'+n+'.png'})};
-  await btn('文件');await btn('打开示例 · 双湾群岛');await ev(()=>{$('notice').textContent=''});
+  await btn('文件');await btn('打开示例工程…');await p.locator('[data-example="eras"]').click();await ev(()=>{$('notice').textContent=''});
   assert(await ev(()=>doc.epochs?.length===3));await shot('example');
   const data=await ev(()=>JSON.stringify(snapshot()));fs.writeFileSync('dist/sample.atlas',data);
   const v=await ev(()=>{const o=checkDocument(JSON.parse(JSON.stringify(snapshot())));return [o.epochs[0].scene.rings===o.rings,o.epochs[0].scene.dem===o.dem,o.epochs[0].scene.regions!==o.regions]});

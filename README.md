@@ -1,10 +1,16 @@
-# Atlas Workshop 绘图室 0.6.2 · 开发中
+# Atlas Workshop 绘图室 0.6.3 · 开发中
 
 本仓库提供源码、测试和开发文档。界面、工程格式与绘制行为仍可能调整。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
 [笔刷、取样与政区图层](BRUSHES.md) · [工作区与专业工具](STUDIO.md) · [绘图操作指南](WORKFLOW.md) · [工程格式](FORMAT.md) · [第三方组件](THIRD_PARTY.md)
 
 这是一款面向虚构世界与本地平面地图的离线矢量编辑器。可绘制海岸、地貌和政区，管理空间数据，推演水文与交通，比较不同年代并制作多图框版面。支持 v1、v2 与 v3 工程，保存统一采用 v3。较旧的程序可能无法读取新增符号，请另存副本后再编辑。
+
+## 0.6.3 图文说明与练习地图
+
+点「文件 → 打开示例工程…」，选择潮门列岛、岭北三郡、雾松河谷、三港联运或双湾群岛。图上有可收起的讲解和位置标记。可边练习边保存自己的副本。可在「帮助 → 图文使用说明」或本机浏览器中打开 `web/guide/index.html`，所有配图来自随附的虚构示例。
+
+![示例工程选择界面](web/guide/selection.webp)
 
 ## 0.6.2 工具光标
 
@@ -39,7 +45,7 @@
 
 ## 快速试用
 
-点「文件 → 打开示例 · 双湾群岛」。在顶部选择「年代」，把左侧切到 1702 年，拖动分隔线比较铁路和地名。切到「交通」计算松津到望湾的路线。切到「排版」打开已有版面，主图与放大框引用不同年代。示例是软件附带的虚构数据。
+点「文件 → 打开示例工程… → 双湾群岛」。在顶部选择「年代」，把左侧切到 1702 年，拖动分隔线比较铁路和地名。切到「交通」计算松津到望湾的路线。切到「排版」打开已有版面，主图与放大框引用不同年代。
 
 ## 开始绘图
 
@@ -75,7 +81,18 @@
 dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 ```
 
-部署时请保留完整的 dist/app 目录。直接启动其中的 AtlasWorkshop.exe，或把 `.atlas` 拖到 exe 上。可在 exe 同目录新建 UTF-8 编码的 `startup.txt`，第一行填写同目录内一个工程的文件名，用作默认启动工程。桌面版优先把本机缓存放到安装目录下的 `.atlas-local`。只读安装目录会回退到用户应用数据目录。分享前只复制工程或重新构建软件，避免携带缓存。
+部署时请保留完整的 dist/app 目录。直接启动其中的 AtlasWorkshop.exe，或把 `.atlas` 拖到 exe 上。可在 exe 同目录新建 UTF-8 编码的 `startup.txt`，第一行填写同目录内一个工程的文件名，用作默认启动工程。便携版优先使用程序目录下的 `.atlas-local`，只读目录下回退到用户应用数据目录。分享前只复制工程或重新构建软件，避免携带缓存。
+
+### 在本机构建安装包
+
+使用 Windows x64、PowerShell 7 和 .NET 8 SDK。在仓库根目录运行以下命令。首次构建从 NuGet 还原本项目的依赖、WiX 5.0.2 和 UI 扩展。后续可在依赖齐备时加 `-Offline`。仓库只提供源码与文档，不发布安装包。
+
+```powershell
+./installer/build.ps1
+./installer/verify.ps1 -Msi dist/AtlasWorkshop-0.6.3-x64.msi
+```
+
+输出在 `dist/`，包含 MSI 和嵌图的离线 HTML 手册。MSI 包含 .NET 运行时，另需系统的 WebView2 Runtime。默认目标为 `D:\Program Files\AtlasWorkshop`，可在安装向导中更改。没有 D 盘时使用系统 Program Files。升级以之前选定的目录为优先。安装版使用每个 Windows 用户独立的 `%LOCALAPPDATA%\AtlasWorkshop\View` 配置目录。校验脚本只检查 MSI 数据库与路径解析，不实际安装程序。
 
 打开工程时可加 `--paint` 直接进入手绘工作区。使用框架依赖方式构建时可用 `dotnet AtlasWorkshop.dll --paint "map.atlas"` 启动。
 
@@ -88,6 +105,7 @@ node tests/pen-input.cjs
 node tests/drawing.cjs
 node tests/brushes.cjs
 node tests/cursors.cjs
+node tests/lessons.cjs
 node tests/library.cjs
 node tests/boundaries.cjs
 node tests/workflow.cjs
@@ -99,6 +117,8 @@ node tests/professional.cjs
 ```
 
 测试覆盖陆地、擦水、山脉、图例、政区三级嵌套、改隶、笔压样点、撤销、工程重放、导出及循环层级拒绝。空间测试覆盖节点增删、点线面、选择集、图层锁、分区、专题设色和数据往返。其余测试检查浮动和停靠、布局与首选项、汇流方向与集水面积、路网通行、年代往返、跨年代出图与 SVG 结构。测试使用独立浏览器上下文。spatial、terrain 和 professional 另支持传入本机大型 .atlas 测试工程路径。
+
+若修改练习图或界面，可运行 `node tests/illustrate.cjs` 重新生成 `web/guide` 中的示例缩略图和手册配图。检查新截图后再提交。
 
 ## 文件结构与边界
 

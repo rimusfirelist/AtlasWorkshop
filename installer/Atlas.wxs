@@ -1,0 +1,39 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Atlas Workshop" Version="$(var.Version)" Manufacturer="Atlas Workshop"
+           UpgradeCode="5D6583B7-FD7E-4D85-9E33-1A68FD0B961C" Scope="perMachine" Language="2052" Codepage="936" InstallerVersion="500">
+    <SummaryInformation Description="Atlas Workshop" Manufacturer="Atlas Workshop" Codepage="936" />
+    <MajorUpgrade DowngradeErrorMessage="已安装更高版本的 Atlas Workshop。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="ATLASDRIVE" Secure="yes">
+      <DirectorySearch Id="FindDrive" Path="D:\" Depth="0" />
+    </Property>
+    <Property Id="PREVIOUSDIR" Secure="yes">
+      <RegistrySearch Id="PreviousInstallFolder" Root="HKLM" Key="Software\AtlasWorkshop" Name="InstallDir" Type="raw" Bitness="always64"/>
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[ATLASDRIVE]Program Files\AtlasWorkshop" Before="CostInitialize" Sequence="both" Condition="ATLASDRIVE AND NOT INSTALLFOLDER AND NOT PREVIOUSDIR" />
+    <SetProperty Id="INSTALLFOLDER" Action="RestoreInstallFolder" Value="[PREVIOUSDIR]" After="AppSearch" Sequence="both" Condition="PREVIOUSDIR AND NOT INSTALLFOLDER" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="AtlasWorkshop"/>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AtlasMenu" Name="Atlas Workshop">
+        <Component Id="StartMenu" Guid="F3B2C653-D72E-4D57-8CB3-A6A606D53CD0">
+          <Shortcut Id="EditorShortcut" Name="Atlas Workshop" Target="[INSTALLFOLDER]AtlasWorkshop.exe" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="GuideShortcut" Name="Atlas Workshop 使用说明" Target="[INSTALLFOLDER]web\guide\index.html" WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveAtlasMenu" On="uninstall" />
+          <RegistryValue Root="HKLM" Key="Software\AtlasWorkshop" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Main" Title="Atlas Workshop" Level="1">
+      <ComponentGroupRef Id="Payload" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER"/>
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="20" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="20" />
+    </UI>
+  </Package>
+</Wix>

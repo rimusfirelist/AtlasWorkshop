@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Atlas Workshop 0.6.3 · 图文使用说明</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;font:16px/1.78 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#223643;background:#f5f4ee}
+main{width:min(100%,1080px);margin:auto;background:#fff;box-shadow:0 0 36px #182e410e}header{padding:38px 6% 30px;background:#173643;color:#f4fafb;border-bottom:5px solid #54beb0}
+h1,h2,h3,p,ul,ol,figure{margin:0 0 14px}h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.02em}h2{font-size:clamp(22px,3vw,29px);line-height:1.38;margin-top:4px}h3{font-size:18px;margin-top:18px}
+header p{max-width:47em;color:#d4e5e7}small,.num{font:bold 13px/2 "Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.1em;color:#8ed4c9}.num{color:#176b6b}
+nav{display:flex;flex-wrap:wrap;gap:8px 22px;padding:15px 6%;border-bottom:1px solid #d9e2e2;background:#edf4f3}
+a{font-weight:600;color:#126568;text-decoration-thickness:1px;text-underline-offset:4px}
+section{padding:34px 6% 26px;border-bottom:1px solid #dbe4e5}
+section>a{font-size:14px}li{padding-left:.35em;margin-bottom:6px}ol,ul{padding-left:1.35em}li::marker{color:#176b6b;font-weight:bold}
+figure{margin:18px 0}img{width:100%;display:block;border-radius:5px}figcaption{font-size:14px;line-height:1.6;color:#506878;margin-top:8px}
+aside{padding:13px 18px;background:#edf6f4;border-left:4px solid #35968d;margin:17px 0}
+code,kbd{font:600 .92em/1.6 Consolas,"Microsoft YaHei UI",monospace;overflow-wrap:anywhere;color:#154661;background:#eff3f7;border-radius:4px;padding:2px 5px}
+kbd{border:1px solid #d2dee5;box-shadow:0 1px #c5d0d7;white-space:nowrap}table{width:100%;border-collapse:collapse;margin:16px 0}td,th{padding:8px 10px;text-align:left;border-bottom:1px solid #d9e5e6}th{background:#edf4f3}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,31%);align-items:start;gap:5%}.duo figure{margin:0}
+@media(max-width:670px){body{font-size:15px}.duo{display:block}.duo figure{max-width:300px;margin:15px auto}section{padding:22px 5%}}
+@page{size:A4;margin:14mm}
+@media print{body{font-size:10.5pt;background:white}main{box-shadow:none}header,section{padding:10px 0}header,header p,small{background:white;color:#173643}section:not(:first-of-type){break-before:page}figure,aside,tr{break-inside:avoid}nav,section>a{display:none}img{max-height:128mm;object-fit:contain}h1{font-size:24pt}h2{font-size:18pt}h3{margin:8px 0}li,p,figure{margin-bottom:6px}}
+</style></head>
+<body><main id="top">
+<header><small>ATLAS WORKSHOP　/　0.6.3　开发中</small>
+<h1>图文使用说明</h1>
+<p>从第一座小岛开始，给它划定归属、接通道路，最后把不同年代的地图排到同一页。五张练习图可以按顺序做，也可以单独打开。</p>
+</header>
+<nav aria-label="说明目录"><a href="#start">安装与打开</a><a href="#brush">光标与画笔</a><a href="#coast">01 海岸</a><a href="#district">02 政区</a><a href="#river">03 河谷</a><a href="#trains">04 交通</a><a href="#eras">05 年代</a><a href="#save">保存与导出</a></nav>
+<section id="start">
+<div class="num">开始前　 /　 Windows x64</div>
+<h2>安装后，先打开一份练习副本</h2>
+<ol>
+<li>运行 <code>AtlasWorkshop-0.6.3-x64.msi</code>。在「目标文件夹」页面检查默认路径 <code>D:\Program Files\AtlasWorkshop</code>。点「更改」可浏览或填写其他路径。安装时自动建立缺少的目录。未检测到 D 盘时，使用系统的 Program Files 目录。</li>
+<li>从开始菜单的「Atlas Workshop」启动。安装包包含 .NET 桌面运行环境，另需 Microsoft Edge WebView2 Runtime。若系统提示缺少它，请从微软获取该组件。</li>
+<li>点「文件 → 打开示例工程…」，选择下图中的任意一张。若手头有未保存的内容，先取消替换并按 <kbd>Ctrl+S</kbd> 另存。网页版可在浏览器打开源码中的 <code>web/index.html</code>，再进入同一菜单。</li>
+</ol>
+<figure><img src="selection.webp" alt="示例选择器展示五张缩略图和图文使用说明入口"><figcaption>每次选择都会生成新副本。在「帮助 → 图文使用说明」也能打开本手册。</figcaption></figure>
+<aside>地图上的圆圈标出练习位置。「定位」把该处移到中央，「下一步」换一张提示。「收起」后点左上角「地图讲解」可以继续。先把鼠标放回画布再使用快捷键。</aside>
+</section>
+<section id="brush"><div class="num">操作基础　 /　 手绘工作区</div>
+<h2>看清鼠标落点，选对要画的属性</h2>
+<div class="duo"><div>
+<p>按 <kbd>B</kbd> 恢复上一支笔刷，按 <kbd>F5</kbd> 打开笔刷设置。地理笔刷画海陆、政区、山河和交通，标注笔刷画群系、放符号和写地名。</p>
+<h3>同一位置可以吸取两种属性</h3>
+<p>按住 <kbd>Alt</kbd>，把吸管尖端的小圈对准目标。确认提示后单击，松开 Alt。公路穿过针叶林时，用地理笔刷吸路，用标注笔刷吸林地。细线有拾取容差，可放大后再取样。</p>
+<p>钢笔在笔尖落点，文字在插入线中点定位。带图标的十字以中心为准。<kbd>Caps Lock</kbd> 可以切换精确十字。吸附时出现蓝色空心菱形，按住 <kbd>Shift</kbd> 可在落矢量点时暂时忽略吸附。</p>
+<h3>修一笔，再接着画</h3>
+<p>轻按 <kbd>E</kbd> 切到橡皮，长按 E 临时擦除，松手回到原工具。在上栏确认擦除范围。<kbd>[</kbd> 和 <kbd>]</kbd> 调笔径，<kbd>Ctrl+Z</kbd> 撤销。</p>
+<p>逐点画线时用 <kbd>Enter</kbd> 完成，<kbd>Backspace</kbd> 退一点，<kbd>Esc</kbd> 取消。贝塞尔模式下，单击放角点，按住拖出曲线手柄。</p>
+<h3>保存自己的标注笔刷</h3>
+<p>点「＋ 标注」，取名并选「自绘笔尖」。画一组短线，调颜色、笔径和间距，看预览后点「创建并使用」。更新笔刷会改变工程内已经引用它的图案，想保留旧版请先复制。</p>
+</div><figure><img src="brushes.webp" alt="笔刷设置含分类、缩略图、绘制方式、笔径与陆地归属"><figcaption>F5 面板。可按名称搜索，也能打开文件夹看笔触缩略图。</figcaption></figure></div>
+<a href="#top">返回目录 ↑</a></section>
+<section id="coast"><div class="num">练习 01　 /　 潮门列岛</div>
+<h2>给刚画出来的岛分配归属</h2>
+<figure><img src="coast-map.webp" alt="潮门列岛手绘工作区，讲解指向南部的无归属陆地"><figcaption>图中的棋盘格是无归属陆地。普通海面仍是蓝色，导出时棋盘格会换成陆地底色。</figcaption></figure>
+<ol><li>先在「地理笔刷」中点「陆地」。在南岛右侧的空海面单击或拖一小段。若要精修轮廓，按 <kbd>P</kbd> 沿岸勾边并闭合。</li>
+<li>选回陆地笔刷，按住 Alt，点西潮橙色平地，避开河流和山脊。检查上栏的「陆地归属」，回到新岛上涂色。再点一次「陆地」可清除笔刷携带的归属。</li>
+<li>按 <kbd>J</kbd>，用 Alt 吸取帆浦北边的针叶林。补上一片森林，再按住 E 在林地中擦一条路。松手后继续画森林。</li></ol>
+<aside>陆地笔刷只认领空地。要把已有领土划给邻国，使用下一张图里的政区笔刷。</aside><a href="#top">返回目录 ↑</a></section>
+<section id="district"><div class="num">练习 02　 /　 岭北三郡</div>
+<h2>让界线跟着政区层级变化</h2>
+<figure><img src="district-map.webp" alt="进入岭北后的三个郡与右侧政区树，邻国保留白色轮廓"><figcaption>右侧政区树用小三角展开下级，用最右边的 › 进入内部。眼睛控制显示，锁保护该区及下级。</figcaption></figure>
+<ol><li>刚打开时位于世界层。点政区面板底部的「交界」，将第一级改为停火线并应用。观察岭北与榆川之间的线。</li>
+<li>进入「岭北」。再次打开交界设置，调整第二级省界的颜色与宽度。要只改这个国家，选仅对该区下级生效的范围，并取消「跟随同级设置」。</li>
+<li>单击栖山郡，按 <kbd>G</kbd>，向东划过与松原郡的交界。观察对方让出的面积。按 Ctrl+Z 撤销，再点画布上方的「世界」返回。</li></ol>
+<aside>自动线需要同级政区实际共边。两块地只有一个接触点、隔着海面或中间留缝时，不会生成界线。<kbd>N</kbd> 可以另画独立标记线。</aside><a href="#top">返回目录 ↑</a></section>
+<section id="river"><div class="num">练习 03　 /　 雾松河谷</div>
+<h2>调整河宽，检查上游集水区</h2>
+<figure><img src="river-map.webp" alt="雾松河谷的湖泊、渐宽河流、山脊和左侧高程与水文面板"><figcaption>图上方是望月湖，中部蓝色主河向东流。左侧「高程与水文」面板可以显示随图提供的高程网格。</figcaption></figure>
+<ol><li>滚轮放大雾渡附近的河段，按 <kbd>Shift+W</kbd>。光标靠近河道时会出现横断面，从河心向外拖以加宽，按 Alt 拖动则收窄。按住 Shift 拖动可以调整全河。</li>
+<li>按 <kbd>R</kbd>，选手绘和自然渐宽，从望月湖西北侧山脚沿坡向湖里画。松笔前靠近湖岸，看蓝色菱形指向哪里。</li>
+<li>在「高程与水文」里把显示模式切换为「地形晕渲」。按 <kbd>O</kbd> 点东侧坡脚，查看上游面积，点「生成汇水区」。</li></ol>
+<aside>汇水范围根据高程网格推演。手动画的河线不改变网格，结果有差异时先检查地形和出口位置。</aside><a href="#top">返回目录 ↑</a></section>
+<section id="trains"><div class="num">练习 04　 /　 三港联运</div>
+<h2>从西浦到东港，走哪条路更快？</h2>
+<figure><img src="trains-map.webp" alt="三港交通网络，绕北线的高速铁路已被高亮"><figcaption>蓝色高亮是当前计算结果。先保持全部可见线路，再比较下面两次计算。</figcaption></figure>
+<p>在「交通网络」选起点西浦、终点东港。每次切换优化目标后都点「计算路径」。原始示例的结果如下。</p>
+<table><thead><tr><th>目标</th><th>线路</th><th>距离</th><th>用时</th></tr></thead><tbody><tr><td>最短时间</td><td>北环铁路</td><td>约 235 km</td><td>约 97 分钟</td></tr><tr><td>最短距离</td><td>沿湾公路</td><td>约 186 km</td><td>约 223 分钟</td></tr></tbody></table>
+<p>改以湾口为起点，时限设为 60 分钟，点「分析可达范围」。全部线路能抵达南渡，只选道路则到不了岛上。用「写入线路」把需要的结果保留为独立图层。</p>
+<aside>示例按定速估算，未计入等车、换乘和接驳时间。</aside><a href="#top">返回目录 ↑</a></section>
+<section id="eras"><div class="num">练习 05　 /　 双湾群岛</div>
+<h2>看一座渡口如何变成铁路城镇</h2>
+<figure><img src="eras-map.webp" alt="年代对照，蓝色分隔条左侧为 1702 年，右侧为 1894 年"><figcaption>蓝线左边是对照年代，只供查看。右边显示当前可编辑的年代。</figcaption></figure>
+<ol><li>在「年代」选中 1894 年，将「左侧年代」设为 1702 年。拖动蓝色分隔条扫过中部城镇，确认石渡与渡桥的位置。</li>
+<li>将分隔条移向南部山麓，比较铁路通车前后的路网。将「左侧年代」改回「关闭对照」。</li>
+<li>切换到「排版」，点「编辑版面…」。预设 A4 页面中，主图和右上角小图分别显示两期地图。选中图框看它的年代设置。用版面窗口里的导出按钮输出整页。</li></ol>
+<aside>普通地图导出只取当前年代。要同时展示多个年代，请使用版面中的独立地图框。</aside><a href="#top">返回目录 ↑</a></section>
+<section id="save"><div class="num">收尾　 /　 保存与分享</div>
+<h2>保存能继续编辑的工程</h2>
+<p>按 <kbd>Ctrl+S</kbd> 将练习保存到自己的文档目录，选一个新文件名。重新打开该 <code>.atlas</code> 文件可以继续修改地图和查看练习说明。重新选择内置示例会从起点开始。</p>
+<table><thead><tr><th>要做什么</th><th>使用哪个入口</th></tr></thead><tbody>
+<tr><td>保留地图、年代、图层和版面</td><td>文件 → 保存工程</td></tr>
+<tr><td>恢复近期编辑</td><td>文件 → 恢复自动草稿，核对时间后另存</td></tr>
+<tr><td>发送普通图片</td><td>Ctrl+E → PNG，选择全图、当前视野或政区</td></tr>
+<tr><td>继续矢量排版</td><td>Ctrl+E → SVG，或在版面窗口导出整页</td></tr>
+<tr><td>查找工具和面板</td><td>Ctrl+F 搜命令，窗口菜单可重新打开面板</td></tr>
+</tbody></table>
+<aside>教学卡片不会出现在导出图中。工程会携带导入的参考图，SVG 可能保留画框外的几何。只需分享画面时，检查 PNG 后再发给别人。</aside>
+<h3>常见情况</h3>
+<ul><li>找不到地图时按 <kbd>F</kbd>，按住空格拖动画面。按 <kbd>Tab</kbd> 恢复隐藏的面板。</li><li>涂不上时，先按 Esc 退出未完成的路径，再查当前层级、图层可见性、锁定状态和编辑范围。</li><li>笔压不变化时，从上栏打开数位板设置，先在测试区看压力读数。默认使用 Windows 标准笔事件。</li><li>重新安装前先把自己的工程另存到安装目录以外。自动草稿只保存在本机，不能代替正式文件。</li></ul>
+<a href="#top">返回目录 ↑</a>
+</section></main></body></html>

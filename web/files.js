@@ -145,7 +145,7 @@ function loadProject(next,restored=false,startup=false){
  doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;layer='';
  $('search').value='';$('status').textContent=restored?'草稿已恢复，请另存':'就绪 · '+doc.features.length+' 个对象';
  if(!startup){bindProjectSpaces(o.workspaces);resize()}
- chooseTool('select');if(o.view)frame(o.view);else fit();resumePath(path);warmMetrics()
+ chooseTool('select');if(o.view)frame(o.view);else fit();resumePath(path);warmMetrics();mountLesson()
 }
 function guard(fn){
  if(!dirty)return fn();
@@ -288,7 +288,7 @@ $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
  note(a,'06   X 沿线切分无下级的政区，起点和终点都要在虚线框外。A 直接编辑节点。拖动节点移动，单击线段插点，选中节点按 Delete 删除。Q 框选，Shift 追加。1 / 2 / 3 分别绘制点、线、面，J 绘制地表。');
  note(a,'07   F6 打开属性表，双击单元格编辑。点击分析菜单建立缓冲区、叠加面或检查水系。U 测面积。Ctrl+F 查找命令，Ctrl+K 打开首选项。');
  note(a,'08   拖动顶部工作区标签排序，＋ 复制当前布局。拖动面板标题即可停靠、组合或浮动。Tab 专注画布，Shift+Tab 收放侧栏。「窗口」可恢复关闭的面板。');
- note(a,'09   文件菜单可打开示例。地形工作区支持网格、等高线和汇流分析，交通工作区计算路径和可达性。年代可复制和对照，排版可组合独立地图框。');
+ note(a,'09   从「文件 → 打开示例工程」选地图，按图上的讲解练习。「帮助 → 图文使用说明」可随时查阅。地形工作区支持网格、等高线和汇流分析，交通工作区计算路径和可达性。年代可复制和对照，排版可组合独立地图框。');
  note(a,'10   顶部画法可右键收藏。画线中点符号可临时盖印一次，再接着画。选择贝塞尔钢笔后，单击画角，拖动画弯。');
  note(a,'11   水系地貌中的重画海岸会替换两个绿点之间较短的原岸段。双栏按钮可打开世界对照，双击对照图定位。');
  note(a,'手工改动海岸不会自动重新推演河流或移动城市。山带、河道和湖面按当前陆缘裁切。比例尺按平面计算。')
