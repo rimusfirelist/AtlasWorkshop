@@ -265,6 +265,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
  if(inside&&!legendOnly)end();
  end();
 
+ if(c===ctx&&!hideUI)paintNeighbours(c);
  if(doc.grid?.show&&(!hideUI||doc.grid.export)){
   let step=gridStep(t),x0=Math.ceil(box[0]/step),y0=Math.ceil(box[1]/step);
   for(let i=x0;i*step<box[2]&&i<x0+500;i++){
@@ -355,7 +356,7 @@ function scaleUnits(s){
  return [Number(n.toPrecision(4)),n*s/doc.km]
 }
 function paint(){
- legendBox=null;const st=performance.now();canvas.style.transform='';ctx.setTransform(dpr,0,0,dpr,0,0);drawMap(ctx,W,H,view);paintNeighbours(ctx);paintCompare(ctx);actual={...view};
+ legendBox=null;const st=performance.now();canvas.style.transform='';ctx.setTransform(dpr,0,0,dpr,0,0);drawMap(ctx,W,H,view);paintCompare(ctx);actual={...view};
  let [n,len]=scaleUnits(view.s);
  $('scale').innerHTML=n+' km<i style="width:'+len+'px"></i>';$('scale').style.right=doc.corner==='br'?'auto':'18px';$('scale').style.left=doc.corner==='br'?'18px':'auto';
  $('scale').hidden=doc.page?.scale===false;

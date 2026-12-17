@@ -81,7 +81,7 @@ function checkDocument(o){
 let savedStamp=null,dbHandle=null,pendingAuto=0;
 // Editing state is saved independently of committed geometry, including an unfinished path.
 let pathRevision=0;
-const pathTools=['river','ridge','border','edge','split','line','polygon'];
+const pathTools=['recoast','river','ridge','border','edge','split','line','polygon'];
 function notePath(){
  if(!pathTools.includes(tool))return;
  pathRevision++;dirty=true;scheduleSave();host?.postMessage({cmd:'dirty',value:true});
@@ -90,7 +90,7 @@ function notePath(){
 function pendingPath(){
  if(!vertices.length||!pathTools.includes(tool))return;
  const {high,steep,side,profile,rise,style,snap}=ink;
- return {tool,pts:vertices.slice(),preset:drawPreset,mode:pathModes[tool],target:activeVector,regionId,
+ return {tool,pts:vertices.slice(),preset:drawPreset,mode:pathModes[tool]||penModes[tool],handles:penEnabled()?vertices.map(p=>handles.get(p)):undefined,target:activeVector,regionId,
   operation:$('operation').selectedIndex,smoothEdge,diameter:brushSize[tool],river:{...riverInk},
   pen:{high,steep,side,profile,rise,style,snap}}
 }
@@ -99,7 +99,11 @@ function resumePath(s){
  const k=s.tool;
  if(!pathTools.includes(k)||!Array.isArray(s.pts)||!s.pts.length||s.pts.some(p=>!Array.isArray(p)||p.length!==2||!p.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7)))return toast('未完成的路径无效，已保留地图');
  if(s.preset&&!(s.preset===k||Object.hasOwn(presets,s.preset)&&presets[s.preset][1]===k))return toast('路径样式无效，已保留地图');
- if(pathModes[k])pathModes[k]=s.mode==='curve'?'curve':'straight';
+ if(pathModes[k])pathModes[k]=['curve','bezier'].includes(s.mode)?s.mode:'straight';
+ if(penModes[k])penModes[k]=s.mode==='bezier'?'bezier':'straight';
+ if(s.mode==='bezier'&&Array.isArray(s.handles))s.pts.forEach((p,i)=>{
+  const d=s.handles[i];if(Array.isArray(d)&&d.length===2&&d.every(t=>Number.isFinite(t)&&Math.abs(t)<1e7))handles.set(p,d)
+ });
  if(reg(s.regionId))regionId=s.regionId;
  if(layerBy(s.target)?.kind===k)activeVector=s.target;
  if(brushSize[k]&&Number.isFinite(s.diameter))brushSize[k]=clamp(s.diameter,1,220);
@@ -120,11 +124,12 @@ function resumePath(s){
  if(k==='border')ink.style=$('operation').value;
  vertices=s.pts.slice();localOptions();syncPointActions();requestPaint();toast('已恢复 '+vertices.length+' 个控制点 · 可继续落笔或按 Enter 完成')
 }
-function snapshot(){return packEpochs({...doc,pendingPath:pendingPath(),workspaces:saveProjectSpaces(),format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
+function snapshot(){return packEpochs({...doc,comparison:comparisonState(),pendingPath:pendingPath(),workspaces:saveProjectSpaces(),format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
 function loadProject(next,restored=false,startup=false){
- const {pendingPath:path,...o}=checkDocument(next);
+ const {pendingPath:path,comparison:secondView,...o}=checkDocument(next);
  if(!startup&&dirty&&pendingAuto)writeDraft(snapshot(),nextSave);
- clearTimeout(pendingAuto);pendingAuto=0;nextSave++;pathRevision++;resetWorkspace();resetViews();
+ clearTimeout(pendingAuto);pendingAuto=0;nextSave++;pathRevision++;resetWorkspace();resetViews(secondView);
+ clearTimeout(toastId);$('notice').textContent='';cursor=null;closeShelf();
  if(typeof o.projectId!=='string'||!/^[a-z0-9]{8,64}$/.test(o.projectId))o.projectId=id();
  doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;layer='';
  $('search').value='';$('status').textContent=restored?'草稿已恢复，请另存':'就绪 · '+doc.features.length+' 个对象';
@@ -169,6 +174,8 @@ function scheduleSave(){
  const stamp=++nextSave;
  pendingAuto=setTimeout(()=>{pendingAuto=0;writeDraft(snapshot(),stamp)},prefs.autosave*1000)
 }
+// Pending path parameters may change after a successful save without adding a vertex.
+$('options').addEventListener('change',()=>{if(vertices.length)notePath()},true);
 function draftRead(request){return new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
 $('recover').onclick=async()=>{
  try{
@@ -262,11 +269,13 @@ $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
  note(a,'02   R 画河，L 画湖，D 擦水系，M 画山，按住 Alt 擦山。P 也能围出湿地和旱区。工具上栏设置压感。V 选择对象后可调整属性或按 Delete 删除。');
  note(a,'03   添加政区后按 G 涂抹，或 P 沿边闭合划入。双击或点 › 进入政区，继续添加下级。世界层显示国家，进入后显示下一级。');
  note(a,'04   S 标符号，T 写地名，K 设置图例。I 测距。滚轮缩放，按空格拖动平移。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。');
- note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。自动暂存保留最近一张图。工程包含导入的参考图。');
+ note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。逐点路径也能保存。每个工程保留五份自动草稿。工程包含导入的参考图。');
  note(a,'06   X 沿线切分无下级的政区，起点和终点都要在虚线框外。A 直接编辑节点。拖动节点移动，单击线段插点，选中节点按 Delete 删除。Q 框选，Shift 追加。1 / 2 / 3 分别绘制点、线、面，J 绘制地表。');
  note(a,'07   F6 打开属性表，双击单元格编辑。点击分析菜单建立缓冲区、叠加面或检查水系。U 测面积。Ctrl+F 查找命令，Ctrl+K 打开首选项。');
  note(a,'08   拖动顶部工作区标签排序，＋ 复制当前布局。拖动面板标题即可停靠、组合或浮动。Tab 专注画布，Shift+Tab 收放侧栏。「窗口」可恢复关闭的面板。');
  note(a,'09   文件菜单可打开示例。地形工作区支持网格、等高线和汇流分析，交通工作区计算路径和可达性。年代可复制和对照，排版可组合独立地图框。');
+ note(a,'10   顶部画法可右键收藏。画线中点符号可临时盖印一次，再接着画。选择贝塞尔钢笔后，单击画角，拖动画弯。');
+ note(a,'11   水系地貌中的重画海岸会替换两个绿点之间较短的原岸段。双栏按钮可打开世界对照，双击对照图定位。');
  note(a,'手工改动海岸不会自动重新推演河流或移动城市。山带、河道和湖面按当前陆缘裁切。比例尺按平面计算。')
  return()=>{}
 },'返回');

@@ -103,12 +103,13 @@ function applyShape(kind,mask){
 }
 function closeOutline(){
  if(vertices.length<3)return toast('至少需要三个控制点');
- let previous=doc,ps=soften(smoothEdge?2:0,vertices,true);
+ let previous=doc,ps=penEnabled()?penPath(vertices,true):soften(smoothEdge?2:0,vertices,true);
  applyShape(['land','cut','lake','region','subtract','wet','arid'][$('operation').selectedIndex],calc([ps],[],'add'));if(previous!==doc)cancelPoints();else overlay()
 }
 $('finish').onclick=e=>completeDrawing(e.shiftKey);
 function commitStroke(g){
  let {pts,radii,k}=g;
+ if(k==='recoast')return replaceCoast(pts);
  if(k==='elevate'&&localOnly())return toast('全图高程请在跨区绘制或世界视图下修改');
  if(k==='elevate')return sculptGrid(doc.dem,g);
  if(k==='warp'){
@@ -133,21 +134,27 @@ function overlay(){
  const c=hctx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
  showTrip(c);drawRulers(c);drawEditing(c);
  if(tool==='width')widthOverlay(c);
+ if(tool==='recoast'&&cursor&&!gesture&&!vertices.length)coastPreview(c,[cursor]);
  if(gesture?.k==='river'&&gesture.pts.length>1)return renderWetStroke(c,gesture);
  if(tool==='pour'&&terrainUI.probe){
   c.save();c.beginPath();c.arc(...screen(...terrainUI.probe),6,0,7);c.fillStyle='#ef683d';c.strokeStyle='white';c.lineWidth=2;c.fill();c.stroke();c.restore()
  }
+ if(tool==='recoast'&&gesture?.k==='recoast')return coastPreview(c,gesture.pts);
  if(vertices.length){
-  let r=cursor&&!measureFixed?vertices.concat([cursor]):vertices;
-  if(byPoints())r=pathPoints(r);
+  let r=cursor&&!oneShot&&!measureFixed&&gesture?.k!=='handle'?vertices.concat([cursor]):vertices;
+  if(penEnabled()){
+   handleOverlay(c);r=penPath(r,tool==='edge'||tool==='polygon')
+  }else if(byPoints())r=pathPoints(r);
+  if(tool==='recoast')coastPreview(c,r);
   if(tool==='river')renderWetStroke(c,{pts:r});
-  c.beginPath();for(let q of (tool==='edge'&&smoothEdge?soften(2,r,true):r))c.lineTo(...screen(...q));
+  c.beginPath();for(let q of (tool==='edge'&&smoothEdge&&!penEnabled()?soften(2,r,true):r))c.lineTo(...screen(...q));
   if(['edge','acreage','polygon'].includes(tool)){c.closePath();c.fillStyle='#1970ff26';c.fill('evenodd')}
   c.strokeStyle='#1364cc';c.lineWidth=1.8;if(tool!=='river')c.stroke();
   c.fillStyle='#fdf9e9';for(let q of vertices){c.beginPath();c.arc(...screen(...q),3.2,0,7);c.fill();c.stroke()}
   if(tool==='measure'||tool==='acreage')showMeasurement(r)
  }
- if(!gesture||!gesture.pts||['node','box','pan'].includes(gesture.k))return;
+ if(oneShot)stampPreview(c);
+ if(!gesture||!gesture.pts||['node','box','pan','handle','lasso'].includes(gesture.k))return;
  let {k,pts,radii}=gesture;
  if(k==='select'||k==='warp'){
   let [x,y]=screen(...pts.at(-1));c.beginPath();c.moveTo(...screen(...pts[0]));c.lineTo(x,y);c.strokeStyle='#007a62';c.stroke();
@@ -171,6 +178,7 @@ function dot(e){
 }
 function addSample(e,last=false){
  const g=gesture,p=sample(e),a=g.pts.at(-1),r=radius(e,g.k),s=view.s;
+ if(g.k==='lasso'){if(distance(a,p)*s>2)g.pts.push(p);return}
  if(g.k==='node'||g.k==='box'||g.k==='select'||g.k==='warp'){g.pts[1]=p;g.free=e.shiftKey;return}
  if(distance(a,p)*s<(last?.2:Math.max(.88,r*s*.15)))return;
  let f=last?1:1-tablet.stabilize*.81;
@@ -184,10 +192,11 @@ hud.onpointerdown=e=>{
  dot(e);document.activeElement?.blur();
  if(epochUI.playing){resetTimeline();syncTimeline()}
  if(k!=='pan'&&!$('compareBar').hidden&&e.clientX-stage.getBoundingClientRect().left<epochUI.split*W)return toast('左侧仅供对照，请在右侧编辑或关闭对照');
+ if(k!=='pan'&&oneShot)return dropStamp(p);
  if(k!=='pan'&&moveLegend(e))return;
  if(e.altKey&&k==='ridge')k='unridge';
  if(e.altKey&&k==='biome')k='unbiome';
- if(['box','node'].includes(k))return beginEdit(k,e,p);
+ if(['box','node'].includes(k))return beginEdit(k==='box'&&lassoMode?'lasso':k,e,p);
  if(k==='select'&&e.shiftKey){let obj=pick(p);if(obj){
   if(!selection.size&&active())selection.add(selected);
   if(selection.has(obj.id))selection.delete(obj.id);else selection.add(obj.id);
@@ -221,9 +230,10 @@ hud.onpointerdown=e=>{
  hud.setPointerCapture(e.pointerId);if(k==='pan')hud.style.cursor='grabbing';queueOverlay()
 };
 hud.onpointermove=e=>{
- dot(e);if(!gesture){if(tool==='width')widthHover=widthTarget(cursor);if(vertices.length||tool==='width')queueOverlay();return}
+ dot(e);if(!gesture){if(tool==='width')widthHover=widthTarget(cursor);if(vertices.length||tool==='width'||tool==='recoast')queueOverlay();return}
  if(e.pointerId!==gesture.id)return;
  let g=gesture;
+ if(g.k==='handle')return pullHandle(g,e);
  if(g.k==='width')return adjustWidth(e);
  if(g.k==='pan'){if(g.menu&&Math.hypot(g.x-e.clientX,g.y-e.clientY)<4)return;g.menu=false;let s=g.start;view={...s,x:s.x+(g.x-e.clientX)/s.s,y:s.y+(g.y-e.clientY)/s.s};fastView();return}
  let events=e.getCoalescedEvents?.()||[];for(let v of events.length?events:[e])addSample(v);queueOverlay()
@@ -231,10 +241,11 @@ hud.onpointermove=e=>{
 hud.onpointerup=e=>{
  if(!gesture||gesture.id!==e.pointerId)return;
  const g=gesture;
+ if(g.k==='handle'){pullHandle(g,e);gesture=null;cursor=null;overlay();return}
  if(g.k==='width')return finishWidth(e);
  if(g.k==='river')g.free=e.shiftKey;
  if(g.k!=='pan')addSample(e,true);gesture=null;
- if(g.k==='node'||g.k==='box'){finishEdit(g);overlay();return}
+ if(g.k==='node'||g.k==='box'||g.k==='lasso'){finishEdit(g);overlay();return}
  if(g.k==='pan'){hud.style.cursor=tool==='pan'?'grab':tool==='select'?'default':'crosshair';if(g.menu&&Math.hypot(g.x-e.clientX,g.y-e.clientY)<4)mapMenu(e);requestPaint()}
  else if(g.k==='select'){
   if(g.object){
@@ -251,7 +262,7 @@ hud.onpointerup=e=>{
  $('meter').value=0;overlay()
 };
 hud.onpointercancel=()=>{gesture=null;overlay();requestPaint()};
-hud.onpointerleave=()=>{$('pointer').hidden=true;if(tool==='width'&&!gesture){widthHover=null;queueOverlay()}};
+hud.onpointerleave=()=>{$('pointer').hidden=true;if(!gesture&&(tool==='recoast'||oneShot||vertices.length)){cursor=null;queueOverlay()}if(tool==='width'&&!gesture){widthHover=null;queueOverlay()}};
 hud.ondblclick=e=>{if(byPoints()||['line','polygon','edge','measure','acreage','split'].includes(tool))completeDrawing(e.shiftKey);else if(tool==='select'){const r=currentRegions().find(r=>contains(r.rings,sample(e)));if(r)enter(r.id)}};
 hud.onwheel=e=>{e.preventDefault();if(!gesture){let b=stage.getBoundingClientRect();zoomAt(Math.exp(-clamp(e.deltaY*(prefs.reverse?-1:1),-200,200)*.00195),e.clientX-b.left,e.clientY-b.top)}};
 window.addEventListener('keydown',e=>{

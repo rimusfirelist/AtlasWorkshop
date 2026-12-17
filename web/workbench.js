@@ -55,6 +55,10 @@ function localOptions(){
  if(tool==='node'){
   button(bar,'删除节点',deleteVertex);button(bar,'断开',splitAtNode);button(bar,'反向',reverseLine)
  }
+ if(tool==='box'){
+  dropdown(bar,{box:'矩形框选',lasso:'自由套索'},lassoMode?'lasso':'box',v=>{lassoMode=v==='lasso';localOptions()},'选择方式');
+  if(lassoMode)$('hint').textContent='沿目标外围画一圈 · Shift 追加到选择集'
+ }
  if(tool==='select'||tool==='box'){
   button(bar,'属性表',()=>showTable()).prepend(svgIcon('table'));button(bar,'定位选择',locateSelection);
   button(bar,'取消选择',highlightNone)

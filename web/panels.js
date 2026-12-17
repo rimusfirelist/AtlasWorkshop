@@ -49,7 +49,7 @@ $('smooth').oninput=()=>tablet.stabilize=+$('smooth').value/100;
 $('smooth').onchange=()=>savePrefs();
 $('operation').onchange=()=>{if(tool==='border')ink.style=$('operation').value;if(tool==='edge')localOptions();syncDrawBar()};
 $('stylus').onclick=()=>{tablet.enabled=!tablet.enabled;savePrefs();settings()};
-$('curved').onclick=()=>{smoothEdge=!smoothEdge;settings();overlay()};
+$('curved').onclick=()=>{smoothEdge=!smoothEdge;if(vertices.length)notePath();settings();overlay()};
 function tabletFields(a){
  let opts={auto:'自动 · 笔事件优先',ink:'Windows Ink / 标准笔',off:'鼠标 · 固定笔径'};
  if(host)opts.wintab='WinTab · 桌面驱动';
@@ -83,7 +83,7 @@ $('addRegion').onclick=()=>modal('添加政区',a=>{
   const r={id:id(),name:name.value.trim(),kind:kind.value,color:color.value,parent,rings};
   if(rings.length)[r.x,r.y]=interiorPoint(rings);
   tab='regions';$('search').value='';scope=parent;
-  change({regions:[...doc.regions,r]},'新建政区',r.id);chooseTool('region')
+  change({regions:[...doc.regions,r]},'新建政区',r.id);if(tool==='edge'&&vertices.length)localOptions();else chooseTool('region')
  }
 },'创建并绘制');
 $('isolate').onclick=()=>enter(regionId);

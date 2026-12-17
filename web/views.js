@@ -59,18 +59,28 @@ function drawOther(){
   c.lineWidth=size;c.strokeStyle=color;c.strokeRect(x,y,W*cam.s/view.s,H*cam.s/view.s)
  }
 }
-function resetViews(){
- $('editRange').value='local';comparison.cache=comparison.view=comparison.drag=null
+function comparisonState(){
+ return $('companion').hidden?undefined:{open:true,camera:comparison.view&&{...comparison.view}}
+}
+function resetViews(state){
+ oneShot=null;$('oneShot').hidden=true;
+ $('editRange').value='local';comparison.cache=comparison.view=comparison.drag=null;
+ const v=state?.camera;
+ if(state?.open===true&&v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Math.abs(v.x)<=1e7&&Math.abs(v.y)<=1e7&&Number.isFinite(v.s))comparison.view={x:v.x,y:v.y,s:clamp(v.s,.0001,700)};
+ setComparison(state?.open===true)
+}
+function setComparison(on){
+ const b=$('second');
+ $('companion').hidden=!on;
+ b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.title=on?'关闭世界对照视口':'打开世界对照视口';
+ if(!on)comparison.cache=null
 }
 function bootViews(){
  const b=$('second'),node=$('otherMap');
  glyphs.second='M3 4H21V20H3ZM13 4V20';b.append(svgIcon('second'));
- $('editRange').onchange=()=>{syncRange();requestPaint();toast(localOnly()?'编辑限制在当前政区':'允许跨区编辑 · 导出仍按本区裁切')};
+ $('editRange').onchange=()=>{syncRange();refresh();toast(localOnly()?'编辑限制在当前政区':'允许跨区编辑 · 导出仍按本区裁切')};
  b.onclick=()=>{
-  const on=$('companion').hidden;$('companion').hidden=!on;
-  b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.title=on?'关闭世界对照视口':'打开世界对照视口';
-  if(!on)comparison.cache=null;
-  resize();queueOther()
+  setComparison($('companion').hidden);resize();queueOther()
  };
  $('closeOther').onclick=b.onclick;$('frameOther').onclick=()=>{comparison.view=null;queueOther()};
  new ResizeObserver(queueOther).observe(node);

@@ -18,9 +18,9 @@ const toolGroups=[
  ['标注和量测',{marker:'符号',label:'文字',pathText:'沿线',legend:'图例',measure:'测距',acreage:'面积'}]
 ];
 let drawPreset='',undoPoints=[],pathModes={river:'free',ridge:'free',border:'free'};
-const pathChoices={free:'手绘',straight:'折线',curve:'曲线'};
+const pathChoices={free:'手绘',straight:'折线',curve:'曲线',bezier:'贝塞尔钢笔'};
 const byPoints=(k=tool)=>!!pathModes[k]&&pathModes[k]!=='free';
-const pathPoints=ps=>pathModes[tool]==='curve'?soften(2,ps,false):ps;
+const pathPoints=ps=>pathModes[tool]==='curve'?soften(2,ps,false):penPath(ps);
 function choosePreset(k){
  if(k==='createRegion')return $('addRegion').click();
  if(tools[k])return chooseTool(k,['line','polygon'].includes(k)?k:'');
@@ -43,13 +43,15 @@ function paletteExtras(){
 function setPathMode(k,mode){
  if(vertices.length&&mode==='free'){toast('先完成当前路径，或按 Esc 取消');localOptions();return}
  if(k==='river'&&mode!=='free'&&riverInk.profile==='pressure')riverInk.profile='flow';
- pathModes[k]=mode;localOptions();settings();properties();overlay()
+ pathModes[k]=mode;if(vertices.length)notePath();localOptions();settings();properties();overlay()
 }
 function edgeMode(i){
  if(!chooseTool('edge'))return;
  $('operation').selectedIndex=i;localOptions()
 }
+let lassoMode=false;
 const toolVariants={
+ box:()=>[['矩形框选','Q',()=>{lassoMode=false;chooseTool('box')}],['自由套索','',()=>{lassoMode=true;chooseTool('box')}]],
  edge:()=>['增加陆地','切去陆地','勾画湖岸','划入政区','划出政区','湿地','旱区'].map((s,i)=>[s,'',()=>edgeMode(i)]),
  lake:()=>[['湖泊笔刷','L',()=>chooseTool('lake')],['逐点勾画湖岸','',()=>edgeMode(2)]],
  region:()=>[['画笔划入','G',()=>chooseTool('region')],['画笔划出','',()=>{if(chooseTool('region'))$('operation').selectedIndex=1}],['勾画区界','',()=>edgeMode(3)],['勾边划出','',()=>edgeMode(4)]],
@@ -125,6 +127,7 @@ function undoDrawing(redo){
  measureFixed=false;syncPointActions();overlay()
 }
 function cancelPoints(){
+ cancelStamp();
  if(vertices.length)notePath();
  vertices=[];undoPoints=[];measureFixed=false;gesture=null;syncPointActions();overlay();requestPaint()
 }
@@ -160,7 +163,7 @@ function drawingOptions(bar){
   dropdown(bar,plot?{flow:riverModes.flow,flat:riverModes.flat}:riverModes,riverInk.profile,v=>{riverInk.profile=v;localOptions();properties();overlay()},'河宽模式');
   if(riverInk.profile==='flow')quickNumber(bar,'上游',riverInk.head,1,100,v=>{riverInk.head=v;properties()},'%','上游占下游宽度的百分比');
   const col=el('input','inkColour');col.type='color';col.title='新河道颜色';col.value=riverInk.colour;col.onchange=()=>{riverInk.colour=col.value;overlay()};bar.append(col);
-  const snap=button(bar,'吸附',()=>{ink.snap=!ink.snap;localOptions();properties()},ink.snap?'on':'');
+  const snap=button(bar,'吸附',()=>{ink.snap=!ink.snap;if(vertices.length)notePath();localOptions();properties()},ink.snap?'on':'');
   snap.title='河口吸附到河道、湖岸或海岸，需要同时开启智能吸附。Shift 临时跳过';
   snap.disabled=!snapping;
   button(bar,'流向',toggleArrows,doc.arrows?'on':'').title='在地图上显示流向箭头';
@@ -177,6 +180,14 @@ function drawingOptions(bar){
   dropdown(bar,{even:'自然起伏',middle:'中段高峰',rise:'逐渐升高',pass:'中间山口',fall:'逐渐降低'},ink.profile||ink.rise,v=>{ink.profile=v;properties()},'峰形');
   for(let [s,k] of [['高度','high'],['坡度','steep']])quickNumber(bar,s,Math.round(100*ink[k]),5,100,v=>{ink[k]=v/100;properties()},'%')
  }
+ if(penModes[tool]){
+  dropdown(bar,{straight:tool==='edge'?'逐点勾边':'折线',bezier:'贝塞尔钢笔'},penModes[tool],v=>{
+   penModes[tool]=v;if(vertices.length)notePath();localOptions();overlay()
+  },'绘制方式');
+  if(tool==='edge')$('curved').hidden=penEnabled()
+ }
+ if(penEnabled())$('hint').textContent='单击画折角 · 按住拖出曲线手柄 · Enter 完成 · 退格撤销节点';
+ if(tool==='recoast'&&!penEnabled())bar.append(el('span','barHint','从岸边画回同一条岸线 · 绿色端点表示已吸附'));
  if(tool==='region'||tool==='split'||tool==='edge'&&[3,4].includes($('operation').selectedIndex)){
   let regions=currentRegions();
   dropdown(bar,{'':'选择政区',...Object.fromEntries(regions.map(r=>[r.id,r.name]))},regions.some(r=>r.id===regionId)?regionId:'',v=>{

@@ -20,13 +20,18 @@ function drawVertex(k,e,p){
  let q=e.shiftKey||byPoints(k)||k==='split'||k==='edge'||k==='measure'||k==='acreage'?p:snapTo(p);
  if(k==='point')return addGeo(k,[q]);
  if(['river','border','ridge','line','polygon'].includes(k)&&localOnly()&&!inRegion(q))return rangeWarning();
- if(!vertices.length||distance(q,vertices.at(-1))*view.s>1.5){vertices.push(q);undoPoints=[];notePath()}
+ if(!vertices.length||distance(q,vertices.at(-1))*view.s>1.5){vertices.push(q);undoPoints=[];notePath();
+  if(penEnabled(k)){
+   gesture={k:'handle',id:e.pointerId,anchor:q,x:e.clientX,y:e.clientY};hud.setPointerCapture(e.pointerId)
+  }
+ }
  cursor=q;syncPointActions();overlay()
 }
 function completeDrawing(free=false){
+ cancelStamp();
  if(byPoints()){
   if(vertices.length<2)return toast('请至少放置两个点');
-  if(blocked(tool))return;
+  if(tool!=='recoast'&&blocked(tool))return;
   const previous=doc,pts=pathPoints(vertices.slice());
   commitStroke({k:tool,pts,radii:pts.map(()=>brushSize[tool]*.5/view.s),free:free===true});
   if(previous!==doc)cancelPoints();return
@@ -36,7 +41,7 @@ function completeDrawing(free=false){
  if(tool==='measure'||tool==='acreage'){measureFixed=true;overlay();return}
  if(!['line','polygon'].includes(tool))return;
  if(vertices.length<(tool==='polygon'?3:2))return toast('控制点不足');
- if(addGeo(tool,vertices))cancelPoints()
+ if(addGeo(tool,penPath(vertices,tool==='polygon')))cancelPoints()
 }
 function showMeasurement(ps){
  let closed=tool==='acreage',total=sequenceLength(ps,closed)*doc.km;
@@ -106,9 +111,9 @@ function editNodeData(node,dest,del=false){
 }
 function finishEdit(g){
  const a=g.pts[0],b=g.pts.at(-1);
- if(g.k==='box'){
-  const rect=[[a,[b[0],a[1]],b,[a[0],b[1]]]];
-  const hits=distance(a,b)*view.s<3?[pick(b)].filter(Boolean):allObjects().filter(o=>visibleObject(o)&&intersects(o,rect)&&withinScope(o));
+ if(g.k==='box'||g.k==='lasso'){
+  const rect=g.k==='lasso'?calc([g.pts],[],'add'):[[a,[b[0],a[1]],b,[a[0],b[1]]]];
+  const hits=(g.k==='lasso'?!rect.length:distance(a,b)*view.s<3)?[pick(b)].filter(Boolean):allObjects().filter(o=>visibleObject(o)&&intersects(o,rect)&&withinScope(o));
   setSelection(hits,g.free);return
  }
  const n=g.which;
@@ -127,6 +132,11 @@ function drawEditing(c){
  if(tool==='split'&&reg(regionId)?.rings.length){
   const [x,y,r,b]=bounds(reg(regionId).rings);c.save();c.strokeStyle='#195eb8';c.setLineDash([6,4]);c.lineWidth=1.4;
   c.strokeRect(...screen(x,y),(r-x)*view.s,(b-y)*view.s);c.restore()
+ }
+ if(g?.k==='lasso'){
+  c.save();c.fillStyle='#2988ff22';c.strokeStyle='#186bde';c.lineWidth=1.5;c.beginPath();
+  for(const p of g.pts)c.lineTo(...screen(...p));
+  c.closePath();c.fill('evenodd');c.stroke();c.restore();return
  }
  if(g?.k==='box'){
   const [x,y]=screen(...g.pts[0]),[x1,y1]=screen(...g.pts.at(-1));
@@ -202,5 +212,6 @@ function extraKeys(e){
 function duplicateObjects(){
  const a=selectionObjects();if(!a.length||a.some(o=>!o.type||o.path||blocked(keyOf(o))))return toast('请选择可编辑图形，政区与装饰路径不支持复制');
  const copy=a.map(o=>({...translateObject(o,14/view.s,14/view.s),id:id()}));
+ if(copy.some(o=>!validGeometry(o)))return;
  selection.clear();change({features:doc.features.concat(copy)},'复制对象',copy[0].id);if(copy.length>1)setSelection(copy)
 }
