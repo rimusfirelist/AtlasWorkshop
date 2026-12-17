@@ -238,13 +238,17 @@ function inspectDocument(){
 }
 function warmMetrics(){
  let items=allObjects(),i=0,source=doc;
+ function schedule(timeout){
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(next,{timeout});
+  else setTimeout(next,32)
+ }
  function next(){
   if(doc!==source)return;
   let t=performance.now();
-  while(i<items.length&&performance.now()-t<7)geoMetrics(items[i++]);
-  if(i<items.length)requestIdleCallback(next,{timeout:300})
+  while(i<items.length&&performance.now()-t<4)geoMetrics(items[i++]);
+  if(i<items.length)schedule(300)
  }
- requestIdleCallback(next,{timeout:800})
+ if(items.length)schedule(800)
 }
 function correctExtent(){
  let o=active();

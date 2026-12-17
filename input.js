@@ -187,7 +187,7 @@ function overlay(){
  c.restore()
 }
 let overlayTick=0;
-function queueOverlay(){if(!overlayTick)overlayTick=requestAnimationFrame(()=>{overlayTick=0;overlay()})}
+function queueOverlay(){if(!redraw&&!overlayTick)overlayTick=requestAnimationFrame(()=>{overlayTick=0;overlay()})}
 function dot(e){
  const p=sample(e);cursor=p;
  const pen=e.pointerType==='pen',v=readPressure(e);

@@ -55,16 +55,26 @@ function around(b,pad=1.15){return [...center(b),Math.max(2,b[2]-b[0])*pad,Math.
 function frame([x,y,w,h]){view={x,y,s:clamp(Math.min(W/w,H/h),.005,700)};requestPaint()}
 function fit(){let r=reg(scope);let [x,y,w,h]=doc.bounds;frame(r?.rings.length?around(bounds(r.rings)):[x+w/2,y+h/2,w*1.05,h*1.05])}
 function zoomAt(f,x=W/2,y=H/2){let [u,v]=world(x,y);view.s=clamp(view.s*f,.005,700);view.x=u-(x-W/2)/view.s;view.y=v-(y-H/2)/view.s;fastView()}
-let actual=null,idleRedraw=0;
+let actual=null,idleRedraw=0,viewTick=0;
 function fastView(){
- positionLesson();
  if(!actual)return requestPaint();
- let n=view.s/actual.s;
- canvas.style.transform='translate('+((actual.x-view.x)*view.s+W/2*(1-n))+'px,'+((actual.y-view.y)*view.s+H/2*(1-n))+'px) scale('+n+')';
- clearTimeout(idleRedraw);idleRedraw=setTimeout(requestPaint,90);overlay()
+ if(!viewTick&&!redraw)viewTick=requestAnimationFrame(()=>{
+  viewTick=0;positionLesson();
+  let n=view.s/actual.s;
+  canvas.style.transform='translate('+((actual.x-view.x)*view.s+W/2*(1-n))+'px,'+((actual.y-view.y)*view.s+H/2*(1-n))+'px) scale('+n+')'
+ });
+ clearTimeout(idleRedraw);idleRedraw=setTimeout(requestPaint,90);queueOverlay()
 }
-function requestPaint(){if(!redraw)redraw=requestAnimationFrame(()=>{redraw=0;paint();overlay()})}
-function resize(){W=stage.clientWidth;H=stage.clientHeight;dpr=Math.min(2,devicePixelRatio||1);
+function requestPaint(){
+ if(redraw)return;
+ if(viewTick){cancelAnimationFrame(viewTick);viewTick=0}
+ if(overlayTick){cancelAnimationFrame(overlayTick);overlayTick=0}
+ redraw=requestAnimationFrame(()=>{redraw=0;clearTimeout(idleRedraw);paint();overlay()})
+}
+function resize(){
+ const w=stage.clientWidth,h=stage.clientHeight,scale=Math.min(2,devicePixelRatio||1);
+ if(W===w&&H===h&&dpr===scale)return;
+ W=w;H=h;dpr=scale;
  for(let c of [canvas,hud]){c.width=W*dpr;c.height=H*dpr}requestPaint()}
 const state=()=>({doc,selected,regionId,scope});
 function change(data,title='修改',selection,localEdit){

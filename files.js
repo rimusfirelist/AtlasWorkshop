@@ -237,7 +237,8 @@ function download(data,type,name){
   return
  }
  let url=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));
- let a=el('a');a.download=name;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ let a=el('a');a.download=name;a.href=url;a.hidden=true;document.body.append(a);
+ a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 function titleSafe(){return doc.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,100)||'地图'}
 $('save').onclick=async()=>{

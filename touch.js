@@ -1,7 +1,11 @@
 'use strict';
 // Reuse desktop document operations and controls. Touch navigation never changes
 // the workspace saved in the file, including when the device rotates.
-if(atlasDevice.touch)window.atlasTouch=(()=>{
+if(atlasDevice.web&&atlasDevice.apple){
+ // Files on iOS may not have a registered type for custom project extensions.
+ for(const id of ['choose','heightFile','dataFile'])$(id).removeAttribute('accept')
+}
+if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  const top=el('nav','padTop'),dock=el('nav','padDock'),strip=el('div','padStrip'),rail=el('aside','padRail');
  const panel=el('aside','padSheet'),heading=el('div','padHeading'),body=el('div','padBody'),title=el('strong');
  const finishBar=el('div','padFinish'),veil=el('div','padVeil');
@@ -27,11 +31,14 @@ if(atlasDevice.touch)window.atlasTouch=(()=>{
    borrowed=null
   }
   body.replaceChildren();panel.hidden=veil.hidden=true;section='';
+  document.documentElement.classList.remove('padInspect');
   $('brushSettings').hidden=true;closeShelf()
  }
  function sheet(label,fill){
   const same=section===label;close();if(same)return;
-  section=title.textContent=label;panel.hidden=veil.hidden=false;fill();body.scrollTop=0
+  section=title.textContent=label;panel.hidden=veil.hidden=false;
+  document.documentElement.classList.toggle('padInspect',label==='面板');
+  fill();body.scrollTop=0
  }
  icon(heading,'closePad','收起面板',close);veil.onpointerdown=e=>{e.preventDefault();close()};
  function action(parent,text,fn,k){
@@ -49,13 +56,28 @@ if(atlasDevice.touch)window.atlasTouch=(()=>{
    action(grid,'图文说明',openGuide,'table');action(grid,'文档设置',documentDialog,'adjust');
    action(grid,'地图符号',()=>openSymbols(),'marker');action(grid,'导出要素',exportData,'export');
    action(grid,'导入数据',()=>$('dataFile').click(),'plus');action(grid,'更多命令',commandPalette,'search');
-   caption('触控');
+   if(atlasDevice.web&&navigator.share&&navigator.canShare)
+    action(body,'分享工程副本…',shareCopy,'export');
+   caption('界面设置');
+   if(atlasDevice.web)action(body,'切换到桌面端界面',()=>setMode(false),'grid');
    field(body,'画布预览图例',!!atlasDevice.legend,'checkbox',v=>{atlasDevice.legend=v;requestPaint()});
-   field(body,'仅用笔绘制',penOnly,'checkbox',v=>{penOnly=v;try{localStorage.setItem('atelier.penOnly',String(v))}catch{}sync()});
+   field(body,'仅用笔绘制',penOnly,'checkbox',setPenOnly);
    field(body,'笔压感应',tablet.enabled,'checkbox',v=>{tablet.enabled=v;savePrefs();settings()});
    note(body,'双指移动或缩放，双指轻点撤销，三指轻点重做。长按画布取样。开启仅用笔绘制后，单指也能平移。');
    note(body,'保存工程可继续编辑。导出地图可选择 PNG 或 SVG。')
   })
+ }
+ async function shareCopy(){
+  if(gesture)return toast('请先抬笔');
+  const name=titleSafe()+'.atlas';
+  try{
+   const blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'});
+   for(const filename of [name,name+'.json']){
+    const files=[new File([blob],filename,{type:blob.type})];
+    if(navigator.canShare({files})){await navigator.share({files});return}
+   }
+   toast('系统不支持分享此类文件，请使用「保存工程」')
+  }catch(e){if(e.name!=='AbortError')toast('分享未完成，请使用「保存工程」')}
  }
  function toolsMenu(){
   sheet('全部工具',()=>{
@@ -91,14 +113,37 @@ if(atlasDevice.touch)window.atlasTouch=(()=>{
  const brand=button(top,'',fileMenu,'padFile');brand.setAttribute('aria-label','地图与文件');
  const logo=el('img');logo.src='atlas.svg';logo.alt='';brand.append(logo);
  const fileName=el('span');brand.append(fileName);
+ function adjust(){
+  if(tool==='select'||tool==='node')return panels('inspector');
+  if(section)close();
+  toggleBrushSettings()
+ }
+ const tweak=icon(top,'adjust','编辑画笔属性',adjust);
+ const nodes=icon(top,'node','编辑节点',()=>pickTip('node'));
+ tweak.className=nodes.className='padExtra';
+ function setPenOnly(value){
+  penOnly=value;try{localStorage.setItem('atelier.penOnly',String(value))}catch{}
+  sync()
+ }
+ const info=el('span','padInfo'),penMode=button(top,'仅用笔',()=>setPenOnly(!penOnly),'padPen');
+ penMode.title='只允许触控笔绘制，手指用于平移和缩放';
+ top.insertBefore(info,penMode);
  const pointer=icon(top,'select','选择与移动',()=>pickTip('select'));
  const brush=icon(top,'land','画笔',()=>{if(isBrush())toolsMenu();else{sampling=false;useBrush();sync()}});
- const erase=icon(top,'eraser','橡皮',()=>{if(tool==='eraser')toggleBrushSettings();else pickTip('eraser')});
+ const erase=icon(top,'eraser','橡皮',()=>{if(tool==='eraser')adjust();else pickTip('eraser')});
  const pipette=icon(top,'sampler','取样',()=>{sampling=!sampling;sync();if(sampling)toast('点按地图取样')});
  icon(top,'pile','政区与图层',()=>panels());icon(top,'export','保存与导出',fileMenu);
  const sizeText=el('output'),size=el('input');size.type='range';size.min=1;size.max=220;size.setAttribute('aria-label','调节笔径');
  rail.append(sizeText,size);
  size.oninput=()=>{$('diam').value=size.value;$('diam').oninput();sync()};
+ const samplingKey=icon(rail,'sampler','取样地图属性',()=>pipette.click());
+ samplingKey.className='padExtra';
+ const stability=el('input','padExtra'),percent=el('output','padExtra');
+ stability.type='range';stability.min=0;stability.max=90;
+ stability.setAttribute('aria-label','笔画平滑度');stability.title='笔画平滑度';
+ size.title='笔径';rail.append(stability,percent);
+ stability.oninput=()=>{$('smooth').value=stability.value;$('smooth').oninput();percent.textContent=stability.value+'%'};
+ stability.onchange=savePrefs;
  const undo=icon(rail,'undo','撤销',()=>{undoDrawing(false);sync()});
  const redo=icon(rail,'redo','重做',()=>{undoDrawing(true);sync()});
  icon(rail,'fit','适合画布',fit);
@@ -108,17 +153,23 @@ if(atlasDevice.touch)window.atlasTouch=(()=>{
  for(const [k,name] of Object.entries(keys)){
   const b=icon(strip,k,name,()=>pickTip(k));b.append(el('span','',name));picks[k]=b
  }
- icon(dock,'adjust','画笔设置',()=>{if(tool==='select'||tool==='node')panels('inspector');else toggleBrushSettings()});
+ icon(dock,'adjust','画笔设置',adjust);
  const cancel=button(finishBar,'取消',()=>{cancelPoints();sync()});
  const done=button(finishBar,'完成',()=>{completeDrawing();sync()},'action');
  const tag=el('span','padTag');finishBar.prepend(tag);
  function sync(){
+  if(!atlasDevice.touch)return;
   const key=drawPreset||tool;
+  info.textContent=keys[key]||presets[key]?.[0]||tools[tool]?.[0]||'';
+  penMode.classList.toggle('on',penOnly);penMode.setAttribute('aria-pressed',String(penOnly));
+  nodes.classList.toggle('on',tool==='node');samplingKey.classList.toggle('on',sampling);
   fileName.textContent=doc.title+(dirty?' •':'');
   for(const [k,b] of Object.entries(picks))b.classList.toggle('on',key===k&&!sampling);
   for(const [b,active] of [[brush,isBrush()],[erase,tool==='eraser'],[pointer,tool==='select'],[pipette,sampling]])
    b.classList.toggle('on',!!active&&(b===pipette||!sampling));
   const d=brushSize[tool];size.disabled=!d;size.value=d||1;sizeText.textContent=d?Math.round(d):'—';
+  stability.disabled=!d;stability.value=Math.round(tablet.stabilize*100);
+  percent.textContent=stability.value+'%';
   undo.disabled=vertices.length+undoPoints.length?!vertices.length:!past.length;
   redo.disabled=vertices.length+undoPoints.length?!undoPoints.length:!future.length;
   const points=vertices.length+undoPoints.length;
@@ -138,13 +189,31 @@ if(atlasDevice.touch)window.atlasTouch=(()=>{
   return false
  };
  const dismiss=new MutationObserver(()=>{
-  veil.hidden=!section&&$('brushSettings').hidden&&$('drawShelf').hidden
+  veil.hidden=!atlasDevice.touch||(!section&&$('brushSettings').hidden&&$('drawShelf').hidden)
  });
  for(const id of ['brushSettings','drawShelf'])dismiss.observe($(id),{attributes:true,attributeFilter:['hidden']});
+ const events=['onpointerdown','onpointermove','onpointerup','onpointercancel','oncontextmenu'];
+ const handlers=()=>Object.fromEntries(events.map(key=>[key,hud[key]]));
+ const desktop=handlers();
  const stop=installPadGestures({
   panOnly:()=>penOnly, sampling:()=>sampling,
   sample:e=>{sampling=false;sampleBrush(sample(e));sync()},sync
  });
+ const pad=handlers();
+ if(!atlasDevice.touch)Object.assign(hud,desktop);
+ function setMode(touch){
+  if(!atlasDevice.web||touch===atlasDevice.touch)return;
+  if(gesture)return toast('请结束当前笔画后切换界面');
+  close();stop();sampling=false;atlasDevice.touch=touch;
+  Object.assign(hud,touch?pad:desktop);
+  document.documentElement.classList.toggle('touch',touch);
+  try{localStorage.setItem('atlas.web.interface',touch?'touch':'desktop')}catch{}
+  resize();lessonUI?.refreshText();syncCursor();sync();requestPaint();
+ }
+ if(atlasDevice.web){
+  const toggle=button(document.querySelector('header'),'触控界面',()=>setMode(true),'toPad');
+  document.querySelector('.brand').after(toggle);
+ }
  // A rapid tap after a freehand stroke may not synthesize a click. Dispatch
  // toolbar commands on release, while preserving native scrolling in the strip.
  for(const bar of [top,rail,dock,finishBar]){
@@ -166,12 +235,12 @@ if(atlasDevice.touch)window.atlasTouch=(()=>{
    }
   },true)
  }
- window.addEventListener('resize',()=>{stop();resize();sync()});
+ window.addEventListener('resize',()=>{if(atlasDevice.touch){stop();resize();sync()}});
  window.addEventListener('blur',stop);
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){stop();if(dirty&&pendingAuto){clearTimeout(pendingAuto);pendingAuto=0;writeDraft(snapshot(),nextSave)}}
+  if(atlasDevice.touch&&document.hidden){stop();if(dirty&&pendingAuto){clearTimeout(pendingAuto);pendingAuto=0;writeDraft(snapshot(),nextSave)}}
  });
- sync();return {sync,back,close}
+ sync();return {sync,back,close,setMode}
 })();
 
 // Hold a new finger until its intent is known. A second finger cancels a

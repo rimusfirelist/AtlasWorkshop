@@ -91,13 +91,13 @@ function mountLesson(){
  locate.title='将讲解位置移到画布中央';
  const back=button(nav,'上一步',()=>show(lessonUI.index-1));
  const next=button(nav,'下一步',()=>{if(lessonUI.index===steps.length-1){show(0);top.lastChild.click()}else show(lessonUI.index+1)},'action');
- lessonUI={root,card,line,dot,index:0,steps};
- function show(i){
+ lessonUI={root,card,line,dot,index:0,steps,refreshText:()=>show(lessonUI.index,true)};
+ function show(i,keepView=false){
   lessonUI.index=i;
   n.textContent=tutorials[data.key].topic+'   ·   '+(i+1)+' / '+steps.length;
   const [x,y,h,t,v]=steps[i];title.textContent=h;text.textContent=atlasDevice.touch&&t===tutorials[data.key].steps[i]?.[3]?touchLesson[data.key]?.[i]||t:t;check.textContent=v;
   back.disabled=i===0;next.textContent=i===steps.length-1?'完成':'下一步';
-  if(i>0){
+  if(i>0&&!keepView){
    const [a,b]=screen(x,y);
    if(a<20||b<20||a>W-20||b>H-20)locate.click()
   }
