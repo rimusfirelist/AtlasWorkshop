@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('scene'),hud=$('hud'),ctx=canvas.getContext('2d'),hctx=hud.getContext('2d'),stage=$('stage');
-const host=window.chrome?.webview;
+const host=window.chrome?.webview||window.atlasMac;
 const names={land:'陆地与海岸',region:'政区填色',elevation:'数字高程',pattern:'自然地表',ridge:'山脉',river:'河道',lake:'湖泊',border:'边界线',marker:'符号与城市',label:'地名',legend:'图例',reference:'参考图'};
 const icons={capital:'首都',city:'城镇',port:'港口',peak:'山峰',ruin:'遗址',star:'地标',dot:'圆点'};
 const tools={
@@ -115,5 +115,5 @@ function refresh(){
  if(!symbolFor(ink.icon)){ink.icon='city';ink.stamp=false;if(tool==='marker')localOptions()}
  host?.postMessage({cmd:'dirty',value:dirty});
  $('fileTitle').textContent=doc.title+(currentEra()?' · '+currentEra().year:'')+(dirty?'  •':'');$('undo').disabled=!past.length;$('redo').disabled=!future.length;
- panels();syncWorkbench();requestPaint()
+ panels();syncWorkbench();requestPaint();window.atlasTouch?.sync()
 }

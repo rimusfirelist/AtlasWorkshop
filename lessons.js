@@ -28,6 +28,14 @@ const tutorials={
   [849,350,'把两段历史放上同一页','切到「排版」工作区，点「编辑版面…」。打开预设的 A4 页面，检查主图和右上角小图。','主图展示 1894 年，小图保留 1702 年。可导出 PNG 或 SVG。']
  ]}
 };
+// Touch instructions are view-only. Copies retain the original desktop steps.
+const touchLesson={
+ coast:['在常用画笔中点「陆地」，在西潮岛东面的海面点一下。','点顶部吸管，在西潮岛内取样，再到南岛补一笔。','选「群系」，长按针叶林取样。补一笔，再点顶部橡皮擦出一条小路。'],
+ district:['点「政区」，在画笔设置中打开交界，试着把第一级改为停火线。','点顶栏叠层图标，在政区面板点岭北右侧的 ›，再查看第二级交界。','在政区面板点栖山郡，收起后用政区笔刷向松原郡涂一笔。双指轻点可撤销。'],
+ river:['双指放大河道。打开四格工具菜单，选「河宽」，从河心向岸边拖动。','点「河流」，从望月湖西北侧山脚起笔，顺坡画到湖边松开。','点叠层图标进入高程面板，选地形晕渲。在四格工具菜单中选汇水，点山坡后生成汇水区。'],
+ trains:['打开叠层菜单里的交通，选择西浦到东港，计算最短时间。','把方案切到最短距离，比较两次结果的千米和时间。','在交通面板里从湾口分析 60 分钟可达范围，再选择仅公路比较。'],
+ eras:['打开叠层菜单里的年代，选择 1702 年作为对照，拖动分隔线比较两岸。','先关闭年代对照，再进入交通面板，计算松津至望湾的路线。','在叠层菜单里打开排版，查看示例版面中引用的不同年代。']
+};
 function lessonMap(key){
  const spec=tutorials[key],m=key==='eras'?exampleMap():practiceMap(key);
  m.lesson={key,steps:structuredClone(spec.steps)};
@@ -87,7 +95,7 @@ function mountLesson(){
  function show(i){
   lessonUI.index=i;
   n.textContent=tutorials[data.key].topic+'   ·   '+(i+1)+' / '+steps.length;
-  const [x,y,h,t,v]=steps[i];title.textContent=h;text.textContent=t;check.textContent=v;
+  const [x,y,h,t,v]=steps[i];title.textContent=h;text.textContent=atlasDevice.touch&&t===tutorials[data.key].steps[i]?.[3]?touchLesson[data.key]?.[i]||t:t;check.textContent=v;
   back.disabled=i===0;next.textContent=i===steps.length-1?'完成':'下一步';
   if(i>0){
    const [a,b]=screen(x,y);

@@ -43,7 +43,7 @@ const recentFiles=(()=>{
   }).catch(()=>toast('无法在此浏览器中保留最近文件记录'))
  }
  async function choose(){
-  if(host||!window.showOpenFilePicker)return $('choose').click();
+  if(host||atlasDevice.android||!window.showOpenFilePicker)return $('choose').click();
   try{
    const [handle]=await window.showOpenFilePicker({types:[{description:'地图工程',accept:{'application/json':['.atlas','.json']}}]});
    await fromHandle(handle)

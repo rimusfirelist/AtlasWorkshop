@@ -42,6 +42,7 @@ function chooseTool(k,preset=''){
 }
 function settings(){
  syncCursor();
+ window.atlasTouch?.sync();
  $('diamVal').value=$('diam').value;$('stylus').classList.toggle('on',tablet.enabled);$('curved').classList.toggle('on',smoothEdge);
  $('smooth').value=tablet.stabilize*100
 }

@@ -114,6 +114,7 @@ function bootToolbar(){
  },true)
 }
 function syncPointActions(){
+ window.atlasTouch?.sync();
  const pending=!!(vertices.length||undoPoints.length);
  $('undo').disabled=pending?!vertices.length:!past.length;$('redo').disabled=pending?!undoPoints.length:!future.length;
  $('undo').title=pending?'撤销上一个控制点  Ctrl+Z':'撤销  Ctrl+Z';

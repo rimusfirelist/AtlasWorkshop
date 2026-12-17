@@ -207,7 +207,35 @@ $('recover').onclick=async()=>{
   },'恢复')
  }catch{toast('草稿读取失败')}
 };
+// Keep transfers below WebView's per-message limit, including raster exports.
+let nativeWrite=null;
+window.atlasWriteResult=(ok,message)=>{
+ if(!nativeWrite)return;
+ const {resolve}=nativeWrite;nativeWrite=null;
+ if(message)toast(message);
+ resolve(!!ok)
+};
+async function androidSave(blob,name){
+ if(nativeWrite)throw Error('请先完成上一次保存');
+ const bridge=window.AtlasFiles;
+ if(!bridge.begin(name,blob.size))throw Error('无法准备保存，请检查可用空间和文件类型');
+ const result=new Promise(resolve=>{nativeWrite={resolve}});
+ try{
+  for(let i=0;i<blob.size;i+=196608){
+   const bytes=new Uint8Array(await blob.slice(i,i+196608).arrayBuffer());
+   let s='';
+   for(let j=0;j<bytes.length;j+=8192)s+=String.fromCharCode(...bytes.subarray(j,j+8192));
+   if(!bridge.part(btoa(s)))throw Error('写入中断，请检查设备空间')
+  }
+  if(!bridge.finish())throw Error('文件传输不完整');
+  return await result
+ }catch(e){bridge.abort();nativeWrite=null;throw e}
+}
 function download(data,type,name){
+ if(atlasDevice.android){
+  androidSave(data instanceof Blob?data:new Blob([data],{type}),name).catch(e=>toast(e.message));
+  return
+ }
  let url=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));
  let a=el('a');a.download=name;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
@@ -216,7 +244,9 @@ $('save').onclick=async()=>{
  if(gesture)return toast('请先抬笔再保存');
  const revision=pathRevision,base=doc,baseLayout=spaceSignature,blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),name=titleSafe()+'.atlas';
  try{
-  if(window.showSaveFilePicker&&!host){
+  if(atlasDevice.android){
+   if(!await androidSave(blob,name))return
+  }else if(window.showSaveFilePicker&&!host){
    let h=await showSaveFilePicker({suggestedName:name,types:[{description:'地图工程',accept:{'application/json':['.atlas']}}]});
    let wr=await h.createWritable();await wr.write(blob);await wr.close();recentFiles.remember(h,h);
   }else if(host){
