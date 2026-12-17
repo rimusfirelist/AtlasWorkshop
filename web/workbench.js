@@ -98,8 +98,10 @@ function updateNavigator(){
  if(!h||!w)return;
  const [x,y,b,d]=doc.bounds,s=Math.min((w-10)/b,(h-8)/d);
  let ox=w/2-(x+b/2)*s,oy=h/2-(y+d/2)*s;
- miniView={ox,oy,s};c.width=w*dpr;c.height=h*dpr;
- let cx=c.getContext('2d');cx.scale(dpr,dpr);
+ miniView={ox,oy,s};
+ const width=Math.floor(w*dpr),height=Math.floor(h*dpr);
+ if(c.width!==width)c.width=width;if(c.height!==height)c.height=height;
+ let cx=c.getContext('2d');cx.setTransform(dpr,0,0,dpr,0,0);
  if(!miniCache||miniCache.scope!==scope||miniCache.w!==w||miniCache.h!==h||miniCache.rings!==doc.rings||miniCache.regions!==doc.regions||miniCache.dpr!==dpr||miniCache.sea!==doc.sea||miniCache.land!==doc.land){
   let buf=el('canvas');buf.width=c.width;buf.height=c.height;
   let g=buf.getContext('2d');g.scale(dpr,dpr);g.fillStyle='#222426';g.fillRect(0,0,w,h);g.fillStyle=doc.sea;g.fillRect(ox+x*s,oy+y*s,b*s,d*s);g.translate(ox,oy);g.scale(s,s);

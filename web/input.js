@@ -187,7 +187,7 @@ function overlay(){
  c.restore()
 }
 let overlayTick=0;
-function queueOverlay(){if(!overlayTick)overlayTick=requestAnimationFrame(()=>{overlayTick=0;overlay()})}
+function queueOverlay(){if(!redraw&&!overlayTick)overlayTick=requestAnimationFrame(()=>{overlayTick=0;overlay()})}
 function dot(e){
  const p=sample(e);cursor=p;
  const pen=e.pointerType==='pen',v=readPressure(e);
@@ -205,7 +205,7 @@ function addSample(e,last=false){
 hud.oncontextmenu=e=>e.preventDefault();
 hud.onpointerdown=e=>{
  if(gesture)return;
- const p=sample(e);let k=space||e.button===1||e.button===2||e.pointerType==='touch'?'pan':tool;
+ const p=sample(e);let k=space||e.button===1||e.button===2||(e.pointerType==='touch'&&!atlasDevice.touch)?'pan':tool;
  const back=e.pointerType==='pen'&&(e.button===5||e.buttons===32);
  if(back)k='eraser';
  dot(e);document.activeElement?.blur();

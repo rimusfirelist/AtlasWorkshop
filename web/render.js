@@ -314,7 +314,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
   text(w/2,55,doc.page.subtitle,12,'#345568')
  }
  if(legendOnly)out=[];
- if(layers.has('legend')&&doc.legend){
+ if(layers.has('legend')&&doc.legend&&(!atlasDevice.touch||hideUI||svg||legendOnly||atlasDevice.legend)){
   begin();const legendOpacity=layers.get('legend').opacity;
   if(svg)out.push('<g opacity="'+legendOpacity+'">');else c.globalAlpha=legendOpacity;
   const corner=doc.corner||'bl',compact=w<700||h<530,sw=legendOnly?184:compact?138:184;
@@ -374,7 +374,8 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
   if(svg)out.push('</g></g>');end()
  }
  if(!legendOnly&&doc.page?.north!==false){
-  const northX=doc.corner==='tr'&&doc.legend&&layers.has('legend')?37:w-37;
+  const inset=atlasDevice.touch&&!hideUI&&!svg&&matchMedia('(orientation:landscape) and (max-height:600px)').matches?62:0;
+  const northX=doc.corner==='tr'&&doc.legend&&layers.has('legend')?37:w-37-inset;
   text(northX,28,'N',13,'#1b4250',700);line('M'+northX+' 39l-8 34 8 -8 8 8Z','#244859','#fafafa',.9)
  }
  if(!legendOnly&&hideUI&&doc.page?.scale!==false){
@@ -395,6 +396,6 @@ function paint(){
  $('scale').innerHTML=n+' km<i style="width:'+len+'px"></i>';$('scale').style.right=doc.corner==='br'?'auto':'18px';$('scale').style.left=doc.corner==='br'?'18px':'auto';
  $('scale').hidden=doc.page?.scale===false;
  $('docZoom').textContent=' @ '+nice(view.s*100,1)+'%';
- updateNavigator();queueOther();positionLesson();
+ if(!atlasDevice.touch){updateNavigator();queueOther()}positionLesson();
  $('load').textContent=Math.round(performance.now()-st)+' ms';$('zoom').textContent=+(view.s*100).toFixed(1)+'%';
 }

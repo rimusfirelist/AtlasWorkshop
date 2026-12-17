@@ -39,7 +39,7 @@ function paintNeighbours(c){
  c.globalAlpha=localOnly()?.34:1;c.drawImage(ref,0,0,W,H);c.restore()
 }
 function queueOther(){
- if($('companion').hidden||comparison.tick)return;
+ if(atlasDevice.touch||$('companion').hidden||comparison.tick)return;
  comparison.tick=requestAnimationFrame(()=>{comparison.tick=0;drawOther()})
 }
 function drawOther(){
