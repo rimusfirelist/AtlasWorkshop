@@ -1,6 +1,6 @@
 # 工程接口 v3
 
-0.4 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
+0.5 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
 
 `.atlas` 使用 UTF-8 JSON。可以在任意环境生成，再用文件选择器打开。下面是一个可直接保存为 .atlas 的例子。
 
@@ -61,5 +61,12 @@ web/workspace.js 管理面板组与预设。web/terrain.js 管理高程和汇流
 web/toolbar.js 管理绘制入口和控制点操作，web/context.js 管理上下文菜单与悬停提示，web/rivers.js 负责河宽采样、编辑和渲染，web/signs.js 提供符号库与自定义图标。web/spatial.js 实现平面关系、缓冲、分析检查与分区。web/editing.js 实现点线面输入和直接编辑。web/exchange.js 负责本地与地理坐标交换。web/datatable.js 管理字段、表格和专题设色。web/workbench.js 管理菜单、导航、图层面板、快捷工作区与制图命令。
 
 `web/geometry.js` 实现轮廓布尔运算、笔压轮廓和岸线变形。`web/studio.js` 管理工程版本和相机。`web/render.js` 共用屏幕、PNG 和 SVG 渲染流程。`web/input.js` 处理笔输入、擦除与行政区改隶。`web/files.js` 管理文件检查、持久化和恢复。桌面通信仅面向随程序打包的本地页面。
+
+新增可选字段兼容 v3 的基础几何。旧程序会忽略其中的编辑状态。需要保留未完成路径时请在 0.5 或更新版本中继续工作。
+
+- `projectId` 将草稿归入同一工程。复制文件或另存副本会沿用这个标识。本机 IndexedDB 保存每个标识的最近五份版本，旧的单份草稿仍可恢复。
+- `pendingPath` 保存逐点绘制中的工具、预设、目标、控制点、可选手柄和笔触参数。手柄为相对锚点的二维偏移。成图导出仅包含完成的对象。
+- `comparison` 记录世界对照是否开启及其相机。跨区绘制开关只在当前视图中有效。
+- `flowHead` 是自然渐宽河道上游半径与基准半径的比值。汇合点跟随关系由编辑时的实际端点坐标确定。
 
 工程对象从 snapshot() 导出，经 checkDocument() 检查后可交给 loadProject()。这些函数属于编辑器内部接口，后续版本可能调整。第三方工具建议交换带格式版本的 JSON。
