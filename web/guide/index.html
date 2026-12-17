@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Atlas Workshop v1.0.0 · 图文使用说明</title>
+<title>Atlas Workshop v1.0.1 · 图文使用说明</title>
 <style>
 *{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;font:16px/1.78 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#223643;background:#f5f4ee}
 main{width:min(100%,1080px);margin:auto;background:#fff;box-shadow:0 0 36px #182e410e}header{padding:38px 6% 30px;background:#173643;color:#f4fafb;border-bottom:5px solid #54beb0}
@@ -24,7 +24,7 @@ kbd{border:1px solid #d2dee5;box-shadow:0 1px #c5d0d7;white-space:nowrap}table{w
 @media print{body{font-size:10.5pt;background:white}main{box-shadow:none}header,section{padding:10px 0}header,header p,small{background:white;color:#173643}section:not(:first-of-type){break-before:page}figure,aside,tr{break-inside:avoid}nav,section>a{display:none}img{max-height:128mm;object-fit:contain}h1{font-size:24pt}h2{font-size:18pt}h3{margin:8px 0}li,p,figure{margin-bottom:6px}}
 </style></head>
 <body><main id="top">
-<header><small>ATLAS WORKSHOP　/　v1.0.0　正式版</small>
+<header><small>ATLAS WORKSHOP　/　v1.0.1　正式版</small>
 <h1>图文使用说明</h1>
 <p>从第一座小岛开始，给它划定归属、接通道路，最后把不同年代的地图排到同一页。五张练习图可以按顺序做，也可以单独打开。</p>
 </header>
@@ -33,8 +33,9 @@ kbd{border:1px solid #d2dee5;box-shadow:0 1px #c5d0d7;white-space:nowrap}table{w
 <div class="num">开始前　 /　 Windows x64</div>
 <h2>安装后，先打开一份练习副本</h2>
 <ol>
-<li>运行 <code>AtlasWorkshop-v1.0.0-x64.msi</code>。在「目标文件夹」页面检查默认路径 <code>D:\Program Files\AtlasWorkshop</code>。点「更改」可浏览或填写其他路径。安装时自动建立缺少的目录。未检测到 D 盘时，使用系统的 Program Files 目录。</li>
-<li>从开始菜单的「Atlas Workshop」启动。安装包包含 .NET 桌面运行环境，另需 Microsoft Edge WebView2 Runtime。若系统提示缺少它，请从微软获取该组件。</li>
+<li>运行 <code>AtlasWorkshop-v1.0.1-x64.msi</code>。在「目标文件夹」页面检查默认路径 <code>D:\Program Files\AtlasWorkshop</code>。点「更改」可浏览或填写其他路径。安装时自动建立缺少的目录。未检测到 D 盘时，使用系统的 Program Files 目录。</li>
+<li>更新前请先保存地图并关闭绘图室。检测到已安装的旧版后，向导优先沿用原目录。在「更新」页核对原目录和新目录，需要调整就点「上一步」。单独解压的程序不属于已安装版本。</li>
+<li>安装完成后，可勾选「在我的桌面创建 Atlas Workshop 快捷方式」，再点「完成」。也可以从开始菜单启动。安装包包含 .NET 桌面运行环境，另需 Microsoft Edge WebView2 Runtime。若系统提示缺少它，请从微软获取该组件。</li>
 <li>点「文件 → 打开示例工程…」，选择下图中的任意一张。若手头有未保存的内容，先取消替换并按 <kbd>Ctrl+S</kbd> 另存。网页版可在浏览器打开源码中的 <code>web/index.html</code>，再进入同一菜单。</li>
 </ol>
 <figure><img src="selection.webp" alt="示例选择器展示五张缩略图和图文使用说明入口"><figcaption>每次选择都会生成新副本。在「帮助 → 图文使用说明」也能打开本手册。</figcaption></figure>
@@ -92,6 +93,7 @@ kbd{border:1px solid #d2dee5;box-shadow:0 1px #c5d0d7;white-space:nowrap}table{w
 <section id="save"><div class="num">收尾　 /　 保存与分享</div>
 <h2>保存能继续编辑的工程</h2>
 <p>按 <kbd>Ctrl+S</kbd> 将练习保存到自己的文档目录，选一个新文件名。重新打开该 <code>.atlas</code> 文件可以继续修改地图和查看练习说明。重新选择内置示例会从起点开始。</p>
+<p>点「文件 → 打开最近文件…」或按 <kbd>Ctrl+Shift+O</kbd>。桌面版保留最近打开或保存的 10 份工程记录。依照文件名、目录和时间选择，打开的是磁盘上的当前版本。「移除」和「清空记录」只影响列表。原文件被移动时请用「打开其他工程…」重新选择。网页版可能要求重新授权或选取原文件。</p>
 <table><thead><tr><th>要做什么</th><th>使用哪个入口</th></tr></thead><tbody>
 <tr><td>保留地图、年代、图层和版面</td><td>文件 → 保存工程</td></tr>
 <tr><td>恢复近期编辑</td><td>文件 → 恢复自动草稿，核对时间后另存</td></tr>

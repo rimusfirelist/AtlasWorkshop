@@ -292,6 +292,7 @@ window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey){
   if(['s','o','n','z','y','e'].includes(key))e.preventDefault();
   if(key==='z'||key==='y'){undoDrawing(e.shiftKey||key==='y')}
+  else if(key==='o'&&e.shiftKey)recentFiles.show();
   else if(['s','o','n','e'].includes(key))$(({s:'save',o:'open',n:'new',e:'export'})[key]).click();
   return
  }

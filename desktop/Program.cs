@@ -23,10 +23,12 @@ sealed class Workspace : Form
     bool dirty,ready;
     string? driver;
     string? lastPath;
+    readonly RecentFiles recent=new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtlasWorkshop"));
+    (string Token, string File)? opening;
     protected override bool ShowWithoutActivation => verify;
     public Workspace(string[] args)
     {
-        Text="Atlas Workshop v1.0.0   ·   绘图室（正式版）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
+        Text="Atlas Workshop v1.0.1   ·   绘图室（正式版）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
         verify=args.Contains("--verify");
         paintWorkspace=args.Contains("--paint");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));
@@ -49,6 +51,30 @@ sealed class Workspace : Form
         FormClosing+=(_,e)=>{if(!verify&&dirty&&MessageBox.Show(this,"还有未保存的修改。仍要关闭吗？","绘图室",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)e.Cancel=true;};
     }
     void Send(object data)=>web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data));
+    void SendRecent()=>Send(new{type="recent",items=recent.Read().Select(i=>new{
+        id=i.Id,name=Path.GetFileName(i.Path),folder=Path.GetDirectoryName(i.Path),time=i.Time
+    })});
+    void Remember(string path)
+    {
+        lastPath=Path.GetDirectoryName(path);
+        if(verify)return;
+        try {recent.Remember(path);}
+        catch(Exception){Send(new{type="error",text="工程操作成功，但无法写入最近文件记录。"});}
+    }
+    async Task OpenProject(string path,bool paint=false,string? request=null)
+    {
+        var token=Guid.NewGuid().ToString("N");
+        opening=(token,path);
+        try
+        {
+            string data=await File.ReadAllTextAsync(path);
+            if(opening?.Token==token)Send(new{type="loaded",data,paintWorkspace=paint,token,request});
+        }
+        catch(IOException) when(!File.Exists(path))
+        {
+            if(opening?.Token==token)Send(new{type="error",text="找不到原文件，可能已移动或磁盘未连接。请重新选择工程。"});
+        }
+    }
     void Log(string msg){if(verify)File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"check.log"),msg+Environment.NewLine);}
     // The vendor DLL can show a blocking native dialog even on the first WTInfo call.
     // Only an explicit WinTab selection in this session may enter that DLL.
@@ -128,12 +154,30 @@ sealed class Workspace : Form
                 case "ready":
                     if(ready)return;
                     ready=true;
-                    if(source!=null&&File.Exists(source))
-                    {
-                        var text=await File.ReadAllTextAsync(source);
-                        Send(new{type="loaded",data=text,paintWorkspace});
-                    }
+                    if(source!=null)await OpenProject(source,paintWorkspace);
                     if(verify)await Verify();
+                    break;
+                case "recentList":SendRecent();break;
+                case "recentRemove":
+                    recent.Remove(obj.GetProperty("id").GetString()??"");SendRecent();break;
+                case "recentClear":
+                    recent.Clear();SendRecent();break;
+                case "recentOpen":
+                    await OpenProject(recent.Resolve(obj.GetProperty("id").GetString()),request:obj.GetProperty("request").GetString());
+                    break;
+                case "projectOpened":
+                    // Only a successful editor validation can add an item. File paths
+                    // come from WebView2's picker/drop objects or a host-issued token.
+                    if(obj.TryGetProperty("token",out var token))
+                    {
+                        if(opening is { } pending&&pending.Token==token.GetString())
+                        {
+                            opening=null;
+                            Remember(pending.File);
+                        }
+                    }
+                    else if(e.AdditionalObjects.FirstOrDefault() is CoreWebView2File file && !string.IsNullOrEmpty(file.Path))
+                        Remember(file.Path);
                     break;
                 case "dirty":dirty=obj.GetProperty("value").GetBoolean();break;
                 case "driver":
@@ -149,6 +193,7 @@ sealed class Workspace : Form
                         await File.WriteAllTextAsync(temp,obj.GetProperty("data").GetString());
                         File.Move(temp,dest,true);
                         Send(new{type="saved",name=Path.GetFileName(dest)});
+                        Remember(dest);
                     }break;
             }
         }

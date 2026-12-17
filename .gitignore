@@ -19,4 +19,5 @@ tests/output/
 .env
 .env.*
 startup.txt
+recent-files.json
 check.png

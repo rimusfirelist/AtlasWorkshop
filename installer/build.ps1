@@ -48,7 +48,7 @@ try {
     function Write-AtlasDirectory([string]$Path) {
         foreach ($item in (Get-ChildItem -LiteralPath $Path | Sort-Object Name)) {
             $rel = [IO.Path]::GetRelativePath($app, $item.FullName)
-            if ($rel -notmatch '^[a-zA-Z0-9_.\\-]+$' -or $rel -match '\.atlas($|-)|startup\.txt|\.log$|\.pdb$') {throw "Unexpected input $rel"}
+            if ($rel -notmatch '^[a-zA-Z0-9_.\\-]+$' -or $rel -match '\.atlas($|-)|recent-files\.json|startup\.txt|\.log$|\.pdb$') {throw "Unexpected input $rel"}
             $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($rel))).Substring(0,24)
             if ($item.PSIsContainer) {
                 [void]$xml.AppendLine(('<Directory Id="d{0}" Name="{1}">' -f $hash,$item.Name))
@@ -68,6 +68,7 @@ try {
     $out = Join-Path $PWD "dist/AtlasWorkshop-v$version-x64.msi"
     & $wix build -arch x64 -culture zh-CN -ext $ui -d "App=$app" -d "Version=$version" -pdbtype none -intermediatefolder (Join-Path $work wix) -o $out installer/Atlas.wxs $payload
     if ($LASTEXITCODE) {throw 'MSI build failed'}
+    & (Join-Path $PSScriptRoot verify.ps1) -Msi $out
     $html = Get-Content -LiteralPath web/guide/index.html -Raw -Encoding utf8
     $portable = [regex]::Replace($html, 'src="([a-z-]+\.webp)"', {
         param($m)

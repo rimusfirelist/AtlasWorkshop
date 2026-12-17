@@ -1,4 +1,4 @@
-# Atlas Workshop 绘图室 v1.0.0 · 正式版
+# Atlas Workshop 绘图室 v1.0.1 · 正式版
 
 本仓库提供正式版源码、构建脚本、测试和图文说明。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
@@ -89,10 +89,14 @@ dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 
 ```powershell
 ./installer/build.ps1
-./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.0.0-x64.msi
+./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.0.1-x64.msi
 ```
 
-输出在 `dist/`，包含 MSI 和嵌图的离线 HTML 手册。MSI 包含 .NET 运行时，另需系统的 WebView2 Runtime。默认目标为 `D:\Program Files\AtlasWorkshop`，可在安装向导中更改。没有 D 盘时使用系统 Program Files。升级以之前选定的目录为优先。安装版使用每个 Windows 用户独立的 `%LOCALAPPDATA%\AtlasWorkshop\View` 配置目录。校验脚本只检查 MSI 数据库与路径解析，不实际安装程序。
+输出在 `dist/`，包含 MSI 和嵌图的离线 HTML 手册。MSI 包含 .NET 运行时，另需系统的 WebView2 Runtime。默认目标为 `D:\Program Files\AtlasWorkshop`，可在安装向导中更改。没有 D 盘时使用系统 Program Files。安装成功后按需勾选当前用户的桌面快捷方式，默认不勾选。开始菜单始终保留启动入口和说明。
+
+后续 MSI 沿用现有 UpgradeCode 和主程序组件标识，正式更新必须递增三段版本号。写入前按 Windows Installer 的产品登记识别旧版，优先恢复 InstallDir，缺失时从程序组件恢复安装目录。更新页允许回退修改位置。独立解压目录和残留注册表项不会单独触发升级。禁止降级。构建会自动检查 MSI 表、执行顺序和模拟路径，不执行实际安装。
+
+「文件 → 打开最近文件…」或 Ctrl+Shift+O 可查看近期工程。桌面版按完整路径去重，记录上限 10 条。安装版的界面配置位于 `%LOCALAPPDATA%\AtlasWorkshop\View`，文件记录在同级的 `recent-files.json`。网页版使用浏览器本机存储，访问原文件可能需要再次授权。记录不会写入地图或导出内容。
 
 打开工程时可加 `--paint` 直接进入手绘工作区。使用框架依赖方式构建时可用 `dotnet AtlasWorkshop.dll --paint "map.atlas"` 启动。
 

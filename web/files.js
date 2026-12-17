@@ -218,7 +218,7 @@ $('save').onclick=async()=>{
  try{
   if(window.showSaveFilePicker&&!host){
    let h=await showSaveFilePicker({suggestedName:name,types:[{description:'地图工程',accept:{'application/json':['.atlas']}}]});
-   let wr=await h.createWritable();await wr.write(blob);await wr.close();
+   let wr=await h.createWritable();await wr.write(blob);await wr.close();recentFiles.remember(h,h);
   }else if(host){
    savedStamp={revision,doc:base,layout:baseLayout};host.postMessage({cmd:'save',name,data:await blob.text()});return
   }else{download(blob,'application/json',name);toast('已请求下载，请确认工程文件已写入');return}
@@ -234,14 +234,23 @@ $('new').onclick=()=>modal('新建地图',a=>{
  if(dirty)note(a,'当前有未保存的修改，创建新图会替换画布。请先保存需要的工程。');
  return()=>{loadProject(blank(title.value,width.read(),height.read(),km.read()));chooseTool('land')}
 },'创建地图');
-$('open').onclick=()=>guard(()=>{$('choose').click()});
-async function openFile(file){
+$('open').onclick=()=>guard(recentFiles.choose);
+async function openFile(file,handle,revision=nextSave){
  if(!file)return;
- try{loadProject(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));toast('打开 · '+doc.title)}
+ try{
+  const content=await file.text();
+  if(revision!==nextSave||gesture)return toast('读取期间画布已变化，请重新打开');
+  loadProject(JSON.parse(content.replace(/^\uFEFF/,'')));toast('打开 · '+doc.title);
+  recentFiles.remember(file,handle)
+ }
  catch(e){toast('无法打开此文件 · '+e.message)}
 }
 $('choose').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
-stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f)guard(()=>openFile(f))};
+stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{
+ e.preventDefault();const file=e.dataTransfer.files[0];if(!file)return;
+ const handle=host?null:e.dataTransfer.items[0]?.getAsFileSystemHandle?.().catch(()=>null);
+ guard(async()=>{const revision=nextSave;await openFile(file,await handle,revision)})
+};
 $('imageFile').onchange=e=>{
  let f=e.target.files[0];if(!f||!/^image\/(png|webp|jpeg)$/.test(f.type))return;
  let reader=new FileReader();reader.onload=()=>{let im=new Image();im.onload=()=>{
@@ -302,9 +311,10 @@ if(host)host.addEventListener('message',e=>{
   if(m.driver)tablet.driver=m.driver;
   penStatus=m.text;$('tablet').title=m.text;if(native)toast(m.text)
  }
- if(m.type==='loaded'){try{loadProject(JSON.parse(m.data));if(m.paintWorkspace===true)loadWorkspace('paint')}catch(err){toast(err.message)}}
+ if(m.type==='recent')recentFiles.receive(m.items);
+ if(m.type==='loaded')recentFiles.loaded(m);
  if(m.type==='saved'){if(savedStamp?.revision===pathRevision&&savedStamp.doc===doc&&savedStamp.layout===spaceSignature){dirty=false;refresh()}toast('工程已写入 · '+m.name);savedStamp=null}
- if(m.type==='error')toast(m.text)
+ if(m.type==='error'&&!recentFiles.error(m.text))toast(m.text)
 });
 window.addEventListener('beforeunload',e=>{if(dirty&&!host){e.preventDefault();e.returnValue=''}});
 bootViews();bootRegionTree();bootDrawBar();bootToolbar();bootBrushes();bootHelp();bootWorkspace();resize();loadProject(doc,false,true);chooseTool('land');new ResizeObserver(resize).observe(stage);
