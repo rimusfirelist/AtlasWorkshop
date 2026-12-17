@@ -181,13 +181,13 @@ function bootDrawBar(){
 let oneShot=null;
 function cancelStamp(){
  if(!oneShot)return false;
- oneShot=null;$('oneShot').hidden=true;syncDrawBar();overlay();return true
+ oneShot=null;$('oneShot').hidden=true;syncDrawBar();syncCursor();overlay();return true
 }
 function armStamp(x){
  oneShot=symbolFor(x.id.slice(5));if(!oneShot)return;
  closeShelf();const b=$('oneShot');b.hidden=false;
  b.replaceChildren(signIcon(oneShot),el('span','','放置一次 · '+oneShot.name+'   ×'));
- b.title='放置后继续当前路径 · Esc 返回';syncDrawBar();overlay()
+ b.title='放置后继续当前路径 · Esc 返回';syncDrawBar();syncCursor();overlay()
 }
 function stampPosition(p){
  if(!snapping||vertices.length<2)return p;
@@ -195,9 +195,8 @@ function stampPosition(p){
  const line=tool==='edge'&&smoothEdge&&!penEnabled()?soften(2,vertices,true):closed?penPath(vertices,true):pathPoints(vertices);
  return closestPath(p,[line],closed,10/view.s)?.p||p
 }
-function stampPreview(c){
- if(!cursor||!oneShot)return;
- const [x,y]=screen(...stampPosition(cursor));
+function stampPreview(c,p){
+ const [x,y]=screen(...p);
  c.save();c.globalAlpha=.82;mapSign(c,false,null,x,y,oneShot,ink.size*.58,oneShot.color);c.restore()
 }
 function dropStamp(p){

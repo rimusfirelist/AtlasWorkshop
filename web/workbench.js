@@ -74,6 +74,7 @@ function localOptions(){
  syncBrush();
 
  if(tool==='legend'){button(bar,'图例符号库…',()=>openSymbols(),'action');button(bar,'图面整饰',pageDialog)}
+ syncCursor()
 }
 function syncWorkbench(){
  for(let k of selection)if(!feature(k)&&!reg(k))selection.delete(k);
@@ -194,7 +195,7 @@ function deleteLayer(l){
 $('deleteItem').onclick=()=>deleteLayer(layerBy(layer));
 $('newLayer').onclick=()=>newLayerDialog();
 $('paintchips').onclick=()=>documentDialog();
-$('snapOn').onclick=()=>{snapping=!snapping;prefs.snapEnabled=snapping;putLocal(prefKey,prefs);$('snapOn').classList.toggle('on',snapping);if(tool==='river'){localOptions();properties()}toast('端点与线段吸附已'+(snapping?'开启':'关闭'))};
+$('snapOn').onclick=()=>{snapping=!snapping;prefs.snapEnabled=snapping;putLocal(prefKey,prefs);$('snapOn').classList.toggle('on',snapping);if(tool==='river'){localOptions();properties()}queueOverlay();toast('端点与线段吸附已'+(snapping?'开启':'关闭'))};
 $('gridOn').onclick=()=>change({grid:{...doc.grid,show:!doc.grid?.show}},'切换格网');
 function toggleArrows(){change({arrows:!doc.arrows},'切换河流流向')}
 function locateSelection(){

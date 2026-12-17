@@ -16,9 +16,12 @@ function addGeo(kind,points){
  if(!layerBy(l.id)){makeLayer(l,[o]);layer='';refresh()}
  else{layer='';addObject(o)}return before!==doc
 }
+function vertexPosition(k,p,free){
+ return free||byPoints(k)||['split','edge','measure','acreage'].includes(k)?p:snapTo(p)
+}
 function drawVertex(k,e,p){
  if(measureFixed)cancelPoints();
- let q=e.shiftKey||byPoints(k)||k==='split'||k==='edge'||k==='measure'||k==='acreage'?p:snapTo(p);
+ const q=vertexPosition(k,p,e.shiftKey);
  if(k==='point')return addGeo(k,[q]);
  if(['river','border','ridge','line','polygon'].includes(k)&&localOnly()&&!inRegion(q))return rangeWarning();
  if(!vertices.length||distance(q,vertices.at(-1))*view.s>1.5){vertices.push(q);undoPoints=[];notePath();
@@ -114,6 +117,10 @@ function editNodeData(node,dest,del=false){
  if(!del)selectedNode={object:active(),ring,j,p:dest};
  properties();overlay()
 }
+function nodePosition(g,free=g.free){
+ const p=g.pts.at(-1);
+ return distance(g.pts[0],p)*view.s<2?g.which.p:free?p:snapTo(p,g.which.object,false,7)
+}
 function finishEdit(g){
  const a=g.pts[0],b=g.pts.at(-1);
  if(g.k==='box'||g.k==='lasso'){
@@ -124,14 +131,13 @@ function finishEdit(g){
  const n=g.which;
  if(!n||active()!==n.object)return;
  if(distance(a,b)*view.s<2&&!n.insert){properties();return}
- const dest=distance(a,b)*view.s<2?n.p:g.free?b:snapTo(b,n.object,false,7);
- editNodeData(n,dest)
+ editNodeData(n,nodePosition(g))
 }
 function deleteVertex(){
  if(!selectedNode||selectedNode.object!==active())return toast('请单击要删除的节点');
  editNodeData(selectedNode,null,true)
 }
-function drawEditing(c){
+function drawEditing(c,landing){
  $('readout').hidden=true;
  const g=gesture;
  if(tool==='split'&&reg(regionId)?.rings.length){
@@ -159,7 +165,7 @@ function drawEditing(c){
    const [x,y]=screen(...p);prev=p;c.fillRect(x-2.7,y-2.7,5.4,5.4);c.strokeRect(x-2.7,y-2.7,5.4,5.4)
   }
   if(entry?.ring===i){
-   const j=entry.j,pos=g?.k==='node'&&g.pts[1]?g.pts[1]:entry.p,[x,y]=screen(...pos);
+   const j=entry.j,pos=g?.k==='node'&&g.pts[1]?landing||g.pts[1]:entry.p,[x,y]=screen(...pos);
    const a=ps[j-1]||(o.rings?ps.at(-1):null),b=ps[entry.insert?j:j+1]||(o.rings?ps[0]:null);
    c.beginPath();if(a)c.moveTo(...screen(...a));c.lineTo(x,y);if(b)c.lineTo(...screen(...b));c.stroke();
    c.fillStyle='#006be7';c.fillRect(x-4,y-4,8,8);c.fillStyle='white'

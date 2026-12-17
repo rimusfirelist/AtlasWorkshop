@@ -49,11 +49,16 @@ function validLetter(o,hex){
   (a.mode!=='path'||o.pts?.length>1&&typeof a.text==='string'&&a.text.length<=200&&a.size>=5&&a.size<=120&&Number.isFinite(a.tracking))
 }
 let legendBox=null;
-function moveLegend(e){
- if(!legendBox||!['select','legend'].includes(tool)||e.button!==0||!doc.legend||!layerBy('legend')?.visible)return false;
+function legendHit(e){
+ if(!legendBox||!['select','legend'].includes(tool)||!doc.legend||!layerBy('legend')?.visible)return false;
  const b=stage.getBoundingClientRect(),{x,y,w,h}=legendBox;
  const dx=e.clientX-b.left-x,dy=e.clientY-b.top-y;
- if(dx<0||dy<0||dx>w||dy>h)return false;
+ return dx>=0&&dy>=0&&dx<=w&&dy<=h
+}
+function moveLegend(e){
+ if(e.button!==0||!legendHit(e))return false;
+ const b=stage.getBoundingClientRect(),{x,y,w,h}=legendBox;
+ const dx=e.clientX-b.left-x,dy=e.clientY-b.top-y;
  if(blocked('legend'))return true;
  const ghost=el('div','legendGhost');stage.append(ghost);
  Object.assign(ghost.style,{width:w+'px',height:h+'px',left:x+'px',top:y+'px'});

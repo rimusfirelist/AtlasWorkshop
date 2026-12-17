@@ -392,7 +392,7 @@ function toggleBrushSettings(){
  closeShelf();box.hidden=false;paintSettings()
 }
 function bootBrushes(){
- bootSampler();
+ bootCursors();
  const head=$('brushHead'),row=el('div','brushRow');head.append(row);
  for(const [id,label,k,fn,key] of [['paintBrush','笔刷','land',()=>useBrush(),'B'],['paintErase','橡皮','eraser',()=>useEraser(),'E']]){
   const b=button(row,label,fn);b.id=id;b.title=label+'  '+key;b.dataset.tip='轻按切换 · 按住临时使用 · 右键调笔刷设置';b.prepend(svgIcon(k));
@@ -413,30 +413,6 @@ function bootBrushes(){
  window.addEventListener('keyup',e=>{if(heldTool&&heldTool.code===(e.code||e.key.toLowerCase()))endTemporary()});
  window.addEventListener('blur',()=>endTemporary(true));
  for(const name of ['pointerup','pointercancel'])hud.addEventListener(name,()=>{if(heldTool?.wait)endTemporary(true)})
-}
-
-function bootSampler(){
- const bubble=el('div','sampleTip');bubble.hidden=true;document.body.append(bubble);
- let mouse=null,alt=false,frame=0;
- function update(){
-  if(!alt||gesture||!mouse||!isBrush()&&tool!=='eraser'||space){
-   bubble.hidden=true;return
-  }
-  if(frame)return;
-  frame=requestAnimationFrame(()=>{
-   frame=0;
-   if(!alt||gesture||!mouse)return;
-   bubble.textContent=sampleBrush(sample(mouse),true);
-   bubble.hidden=false;
-   bubble.style.left=Math.min(innerWidth-bubble.offsetWidth-5,mouse.clientX+16)+'px';
-   bubble.style.top=Math.min(innerHeight-bubble.offsetHeight-5,mouse.clientY+22)+'px'
-  })
- }
- hud.addEventListener('pointermove',e=>{mouse=e;alt=e.altKey;update()});
- hud.addEventListener('pointerleave',()=>{mouse=null;update()});
- window.addEventListener('keydown',e=>{if(e.key==='Alt'&&mouse){alt=true;update()}});
- window.addEventListener('keyup',e=>{if(e.key==='Alt'){alt=false;update()}});
- window.addEventListener('blur',()=>{alt=false;mouse=null;update()})
 }
 
 // Brush presets stay on this computer. No feature IDs, drawing paths or tablet driver choices.

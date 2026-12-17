@@ -151,16 +151,17 @@ function commitStroke(g){
 }
 function overlay(){
  const c=hctx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
- showTrip(c);drawRulers(c);drawEditing(c);
+ const landing=previewLanding(),preview=['sample','blocked','pan','drag'].includes(hud.dataset.action)?null:landing||cursor;
+ showTrip(c);drawRulers(c);drawEditing(c,landing);
  if(tool==='width')widthOverlay(c);
- if(tool==='recoast'&&cursor&&!gesture&&!vertices.length)coastPreview(c,[cursor]);
+ if(tool==='recoast'&&preview&&!gesture&&!vertices.length)coastPreview(c,[preview]);
  if(gesture?.k==='river'&&gesture.pts.length>1)return renderWetStroke(c,gesture);
  if(tool==='pour'&&terrainUI.probe){
   c.save();c.beginPath();c.arc(...screen(...terrainUI.probe),6,0,7);c.fillStyle='#ef683d';c.strokeStyle='white';c.lineWidth=2;c.fill();c.stroke();c.restore()
  }
  if(tool==='recoast'&&gesture?.k==='recoast')return coastPreview(c,gesture.pts);
  if(vertices.length){
-  let r=cursor&&!oneShot&&!measureFixed&&gesture?.k!=='handle'?vertices.concat([cursor]):vertices;
+  let r=preview&&!oneShot&&!measureFixed&&gesture?.k!=='handle'?vertices.concat([preview]):vertices;
   if(penEnabled()){
    handleOverlay(c);r=penPath(r,areaOutline()||tool==='edge'||tool==='polygon')
   }else if(byPoints())r=pathPoints(r);
@@ -172,7 +173,7 @@ function overlay(){
   c.fillStyle='#fdf9e9';for(let q of vertices){c.beginPath();c.arc(...screen(...q),3.2,0,7);c.fill();c.stroke()}
   if(tool==='measure'||tool==='acreage')showMeasurement(r)
  }
- if(oneShot)stampPreview(c);
+ if(oneShot&&preview)stampPreview(c,preview);
  if(!gesture||!gesture.pts||['node','box','pan','handle','lasso'].includes(gesture.k))return;
  let {k,pts,radii}=gesture;
  if(k==='select'||k==='warp'){
@@ -188,12 +189,10 @@ function overlay(){
 let overlayTick=0;
 function queueOverlay(){if(!overlayTick)overlayTick=requestAnimationFrame(()=>{overlayTick=0;overlay()})}
 function dot(e){
- const p=sample(e);cursor=p;let [x,y]=screen(...p);
+ const p=sample(e);cursor=p;
  const pen=e.pointerType==='pen',v=readPressure(e);
  $('meter').value=e.buttons?v:0;$('pressure').textContent=(pen?'笔':tablet.driver==='wintab'?'WinTab':'指针')+' '+Math.round((e.buttons?v:0)*100)+'%';
  const z=doc.dem?.z[cellAt(doc.dem,p)];$('point').textContent=coordReadout(p)+(z==null?'':' · '+nice(z)+' m');
- let k=gesture?.k||tool,r=radius(e,k)*view.s,b=$('pointer');b.hidden=!brushSize[k]||space||byPoints(k)||tips[k]&&tips[k]!=='free';
- b.style.left=x+'px';b.style.top=y+'px';b.style.width=b.style.height=Math.max(3,(e.buttons?r*2:brushSize[k]||0))+'px'
 }
 function addSample(e,last=false){
  const g=gesture,p=sample(e),a=g.pts.at(-1),r=radius(e,g.k),s=view.s;
@@ -211,8 +210,8 @@ hud.onpointerdown=e=>{
  if(back)k='eraser';
  dot(e);document.activeElement?.blur();
  if(epochUI.playing){resetTimeline();syncTimeline()}
- if(k!=='pan'&&!$('compareBar').hidden&&e.clientX-stage.getBoundingClientRect().left<epochUI.split*W)return toast('左侧仅供对照，请在右侧编辑或关闭对照');
- if(e.altKey&&!(k==='elevate'&&e.shiftKey)&&k!=='pan'&&(isBrush(k)||k==='eraser'))return sampleBrush(p);
+ if(k!=='pan'&&compareOnly(e))return toast('左侧仅供对照，请在右侧编辑或关闭对照');
+ if(samplingAction(k,e))return sampleBrush(p);
  if(k!=='pan'&&oneShot)return dropStamp(p);
  if(k!=='pan'&&moveLegend(e))return;
 
@@ -248,7 +247,7 @@ hud.onpointerdown=e=>{
  }
  let object=k==='select'?pick(p):null;
  gesture={k,erase:back&&tool!=='eraser'?suggestedErase():eraseTarget,menu:e.button===2&&!space,lower:e.altKey||e.button===5||e.buttons===32,object,pts:[p],radii:[radius(e,k)],id:e.pointerId,x:e.clientX,y:e.clientY,start:view};
- hud.setPointerCapture(e.pointerId);if(k==='pan')hud.style.cursor='grabbing';queueOverlay()
+ hud.setPointerCapture(e.pointerId);queueOverlay()
 };
 hud.onpointermove=e=>{
  dot(e);if(!gesture){if(tool==='width')widthHover=widthTarget(cursor);if(vertices.length||tool==='width'||tool==='recoast')queueOverlay();return}
@@ -267,7 +266,7 @@ hud.onpointerup=e=>{
  if(g.k==='river')g.free=e.shiftKey;
  if(g.k!=='pan')addSample(e,true);gesture=null;
  if(g.k==='node'||g.k==='box'||g.k==='lasso'){finishEdit(g);overlay();return}
- if(g.k==='pan'){hud.style.cursor=tool==='pan'?'grab':tool==='select'?'default':'crosshair';if(g.menu&&Math.hypot(g.x-e.clientX,g.y-e.clientY)<4)mapMenu(e);requestPaint()}
+ if(g.k==='pan'){if(g.menu&&Math.hypot(g.x-e.clientX,g.y-e.clientY)<4)mapMenu(e);requestPaint()}
  else if(g.k==='select'){
   if(g.object){
    let o=g.object;highlight(o);

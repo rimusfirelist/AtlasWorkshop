@@ -34,7 +34,6 @@ function chooseTool(k,preset=''){
  if(k==='region')for(let s of ['划入','划出'])$('operation').add(new Option(s));
  if(k==='edge')for(let s of ['增加陆地','填入海洋','勾画湖岸','划入政区','划出政区','湿地','旱区'])$('operation').add(new Option(s));
  if(k==='border'){for(let [v,s] of Object.entries(manualChoices()))$('operation').add(new Option(s,v));$('operation').value=ink.style}
- hud.style.cursor=k==='pan'?'grab':k==='select'?'default':'crosshair';
  if(['river','lake','ridge','border','label','marker','legend','land','cut','dry','eraser','warp','edge','region','biome','point','line','polygon'].includes(k)){selected=['region','edge'].includes(k)?regionId:''}
  if(k==='elevate'||k==='pour'){selected='';revealPane('reliefPanel')}
  if(k==='marker'&&groupFor('inkPanel')?.active!=='inkPanel')revealPane('inspector');
@@ -42,6 +41,7 @@ function chooseTool(k,preset=''){
  localOptions();settings();refresh();return true
 }
 function settings(){
+ syncCursor();
  $('diamVal').value=$('diam').value;$('stylus').classList.toggle('on',tablet.enabled);$('curved').classList.toggle('on',smoothEdge);
  $('smooth').value=tablet.stabilize*100
 }

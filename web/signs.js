@@ -236,6 +236,7 @@ function editSign(at=null){
  modal('自定义图标',p=>{
   const name=field(p,'名称','','text',null,{maxLength:36}),color=field(p,'默认颜色','#315674','color'),fill=field(p,'内部填充','none','select',null,{none:'空心',solid:'实心',white:'白底'});
   const box=el('div','sketch'),canvas=el('canvas');canvas.width=canvas.height=384;box.append(canvas);p.append(box);
+  canvas.style.cursor=mapCursors.precise;
   const text=field(p,'SVG 路径 d','','textarea',null,{maxLength:32000,placeholder:'在上方画图或粘贴 0 0 24 24 坐标的路径'});
   const row=panelRow(p),parts=[],status=el('p');let down=null,preview='';
   function refresh(){

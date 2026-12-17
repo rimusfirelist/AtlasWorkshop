@@ -1,10 +1,15 @@
-# Atlas Workshop 绘图室 0.6.1 · 开发中
+# Atlas Workshop 绘图室 0.6.2 · 开发中
 
 本仓库提供源码、测试和开发文档。界面、工程格式与绘制行为仍可能调整。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
 [笔刷、取样与政区图层](BRUSHES.md) · [工作区与专业工具](STUDIO.md) · [绘图操作指南](WORKFLOW.md) · [工程格式](FORMAT.md) · [第三方组件](THIRD_PARTY.md)
 
 这是一款面向虚构世界与本地平面地图的离线矢量编辑器。可绘制海岸、地貌和政区，管理空间数据，推演水文与交通，比较不同年代并制作多图框版面。支持 v1、v2 与 v3 工程，保存统一采用 v3。较旧的程序可能无法读取新增符号，请另存副本后再编辑。
+
+## 0.6.2 工具光标
+
+- 画布光标跟随当前操作。按住 Alt 切到吸管，空格切到抓手。Caps Lock 可切换为精确十字。
+- 用吸管尖端的小圈对准取样点。矢量落点或拖动节点吸附到附近线段时，蓝色菱形标出目标。详见[光标和落点](BRUSHES.md#光标和落点)。
 
 ## 0.6.1 笔刷与政区图层
 
@@ -82,6 +87,7 @@ node tests/desktop.cjs
 node tests/pen-input.cjs
 node tests/drawing.cjs
 node tests/brushes.cjs
+node tests/cursors.cjs
 node tests/library.cjs
 node tests/boundaries.cjs
 node tests/workflow.cjs

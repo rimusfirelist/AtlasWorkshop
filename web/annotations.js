@@ -72,6 +72,7 @@ function customBrushDialog(source=null,copy=false){
   const diam=field(p,'笔径 / px',initial.diam,'range',null,{min:1,max:220,step:1});
   const row=el('div','tipDesigner'),brush=el('canvas'),preview=el('canvas','tipPreview');
   brush.width=brush.height=160;brush.setAttribute('aria-label','绘制笔尖');preview.width=660;preview.height=164;
+  brush.style.cursor=mapCursors.precise;
   const actions=el('div');row.append(brush,actions);p.append(row,preview);
   const strokes=structuredClone(initial.tip||[]);
   const data=()=>({id:original?.id||'brush_'+id(),name:name.value.trim(),style:style.value==='custom'?'草原':style.value,

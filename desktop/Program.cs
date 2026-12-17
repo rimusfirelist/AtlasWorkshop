@@ -26,7 +26,7 @@ sealed class Workspace : Form
     protected override bool ShowWithoutActivation => verify;
     public Workspace(string[] args)
     {
-        Text="Atlas Workshop 0.6.1   ·   绘图室（开发中）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
+        Text="Atlas Workshop 0.6.2   ·   绘图室（开发中）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
         verify=args.Contains("--verify");
         paintWorkspace=args.Contains("--paint");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));

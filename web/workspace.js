@@ -3,7 +3,7 @@
 const prefKey='atlas.interface.3',workspaceKey='atlas.panels.3';
 function readLocal(key,otherwise){try{return JSON.parse(localStorage.getItem(key))||otherwise}catch{return otherwise}}
 function putLocal(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{toast('界面偏好未写入本机')}}
-const defaultPrefs={theme:'charcoal',density:'normal',autosave:3,undo:50,reverse:false,tooltips:true,snapEnabled:true,snap:10,hints:true};
+const defaultPrefs={theme:'charcoal',density:'normal',autosave:3,undo:50,reverse:false,tooltips:true,snapEnabled:true,snap:10,hints:true,preciseCursor:false};
 let prefs={...defaultPrefs,...readLocal(prefKey,{})};
 for(let [k,lo,hi] of [['undo',5,150],['autosave',1,60],['snap',2,40]])prefs[k]=clamp(+prefs[k]||defaultPrefs[k],lo,hi);
 function applyPreferences(){
@@ -27,10 +27,12 @@ function preferencesDialog(){
   note(p,'仅影响本机工作区，不改变导出颜色或工程内容。');
   p=page('选择与显示');setting(p,'反向滚轮','reverse','checkbox');setting(p,'智能吸附','snapEnabled','checkbox');setting(p,'吸附距离 px','snap','number',{min:2,max:40,step:1});
   note(p,'沿线绘图与节点编辑共用吸附距离。按 Shift 临时绕过吸附。');
+  setting(p,'始终使用精确十字','preciseCursor','checkbox');
+  note(p,'默认显示工具图标。开启大写锁定（Caps Lock）可临时改用精确十字，中心留空便于看清落点。');
   p=page('文件与历史');setting(p,'暂存延迟 / 秒','autosave','number',{min:1,max:60});setting(p,'历史步数','undo','number',{min:5,max:150});note(p,'历史记录仅保留在本次会话，减少步数后下次编辑会按新上限裁剪。');
   p=page('数位板');const tabletSettings=tabletFields(p);
   button(list,'恢复默认值',()=>{tabletSettings.reset();for(let [k,input] of Object.entries(read)){if(input.type==='checkbox')input.checked=defaultPrefs[k];else input.value=defaultPrefs[k]}});
-  return()=>{tabletSettings.commit();for(let [k,input] of Object.entries(read))prefs[k]=input.read();applyPreferences();refresh()}
+  return()=>{tabletSettings.commit();for(let [k,input] of Object.entries(read))prefs[k]=input.read();applyPreferences();syncCursor();refresh()}
  })
 }
 function documentDialog(){
