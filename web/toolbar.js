@@ -9,19 +9,19 @@ Object.assign(glyphs,{
  park:tools.biome[2],estate:tools.polygon[2]
 });
 const toolGroups=[
- ['选择和编辑',{select:'选择',node:'节点',box:'框选',pan:'平移'}],
- ['陆地和海岸',{land:'画陆',cut:'擦陆',edge:'勾边',warp:'推岸'}],
- ['河流和湖泊',{river:'河流',width:'河宽',lake:'湖泊',dry:'擦水'}],
- ['地形和地表',{ridge:'山脉',biome:'地表',elevate:'高程',pour:'汇水'}],
- ['行政区划',{region:'画区',createRegion:'建区',border:'界线',split:'分区'}],
- ['矢量和交通',{point:'点',line:'线',polygon:'面',road:'道路',rail:'铁路',route:'航路'}],
- ['标注和量测',{marker:'符号',label:'文字',pathText:'沿线',legend:'图例',measure:'测距',acreage:'面积'}]
+ ['选择与视图',{select:'选择',node:'节点',box:'框选',pan:'平移'}],
+ ['地理笔刷 · 面',{land:'陆地',cut:'海洋',lake:'湖泊',region:'政区'}],
+ ['地理笔刷 · 路径',{river:'河流',ridge:'山脉',road:'道路',rail:'铁路',route:'航路',border:'界线',line:'线',polygon:'面'}],
+ ['标注笔刷',{biome:'群系',marker:'符号',label:'文字',pathText:'沿线',point:'点',legend:'图例'}],
+ ['修整与高程',{edge:'勾边',recoast:'重画',warp:'推岸',width:'河宽',elevate:'高程',pour:'汇水'}],
+ ['管理与量测',{createRegion:'建区',split:'分区',measure:'测距',acreage:'面积'}]
 ];
 let drawPreset='',undoPoints=[],pathModes={river:'free',ridge:'free',border:'free'};
 const pathChoices={free:'手绘',straight:'折线',curve:'曲线',bezier:'贝塞尔钢笔'};
 const byPoints=(k=tool)=>!!pathModes[k]&&pathModes[k]!=='free';
 const pathPoints=ps=>pathModes[tool]==='curve'?soften(2,ps,false):penPath(ps);
 function choosePreset(k){
+ if(k==='dry')return useEraser('water');
  if(k==='createRegion')return $('addRegion').click();
  if(tools[k])return chooseTool(k,['line','polygon'].includes(k)?k:'');
  chooseTool(presets[k][1],k)
@@ -54,14 +54,14 @@ const toolVariants={
  box:()=>[['矩形框选','Q',()=>{lassoMode=false;chooseTool('box')}],['自由套索','',()=>{lassoMode=true;chooseTool('box')}]],
  edge:()=>['增加陆地','切去陆地','勾画湖岸','划入政区','划出政区','湿地','旱区'].map((s,i)=>[s,'',()=>edgeMode(i)]),
  lake:()=>[['湖泊笔刷','L',()=>chooseTool('lake')],['逐点勾画湖岸','',()=>edgeMode(2)]],
- region:()=>[['画笔划入','G',()=>chooseTool('region')],['画笔划出','',()=>{if(chooseTool('region'))$('operation').selectedIndex=1}],['勾画区界','',()=>edgeMode(3)],['勾边划出','',()=>edgeMode(4)]],
+ region:()=>[['画笔划入','G',()=>chooseTool('region')],['橡皮划出','E',()=>{tips.eraser='free';useEraser('region')}],['勾画区界','',()=>edgeMode(3)],['围合擦除','',()=>{tips.eraser='straight';useEraser('region')}]],
  line:()=>[['普通线','2',()=>choosePreset('line')],...paletteExtras().slice(0,3)],
  polygon:()=>[['普通面','3',()=>choosePreset('polygon')],...paletteExtras().slice(3)],
  marker:()=>[['打开图例符号库…','',()=>openSymbols()],['新建自定义图标…','',()=>editSign()],null,...['capital','city','village','port','airport','peak','spring'].map(k=>[icons[k],'',()=>chooseSign(k)])],
  biome:()=>Object.keys(biomes).map(k=>[k,'',()=>{if(chooseTool('biome')){biome=k;localOptions()}}]),
  river:()=>[...pathVariants('river'),null,...Object.entries(riverModes).map(([k,v])=>[v,'',()=>{if(chooseTool('river')){riverInk.profile=k;if(k==='pressure')pathModes.river='free';localOptions();properties()}}]),null,['按高程生成河网…','',()=>doc.dem?flowDialog():toast('请先在地形工作区建立高程')]],
  ridge:()=>pathVariants('ridge'),
- border:()=>[...pathVariants('border'),null,...['国界','停火线','长城'].map(v=>[v,'',()=>{if(chooseTool('border'))ink.style=$('operation').value=v}])],
+ border:()=>[...pathVariants('border'),null,...['国界','停火线','长城'].map(v=>[v,'',()=>{if(chooseTool('border')){ink.style=$('operation').value=v;syncBrush()}}])],
  width:()=>[['局部调宽','Shift+W',()=>chooseTool('width')],['设置首尾宽度…','',()=>widthDialog()]]
 };
 function pathVariants(k){
@@ -119,7 +119,7 @@ function syncPointActions(){
  $('redo').title=pending?'恢复控制点  Ctrl+Shift+Z':'重做  Ctrl+Shift+Z';
  $('cancelDrawing').hidden=!pending;
  $('finish').disabled=!vertices.length;
- $('finish').textContent=(['edge','polygon'].includes(tool)?'闭合':'完成')+(vertices.length?' '+vertices.length:'')
+ $('finish').textContent=(areaOutline()||['edge','polygon'].includes(tool)?'闭合':'完成')+(vertices.length?' '+vertices.length:'')
 }
 function undoDrawing(redo){
  if(!vertices.length&&!undoPoints.length)return rewind(redo);
@@ -151,14 +151,14 @@ function drawingOptions(bar){
  const b=$('tools').querySelector('.on');b?.classList.remove('on');b?.setAttribute('aria-pressed','false');
  const next=$('tools').querySelector('[data-tool="'+(['road','rail','route'].includes(drawPreset)?drawPreset:tool)+'"]');
  next?.classList.add('on');next?.setAttribute('aria-pressed','true');
- const plot=byPoints();
- $('finish').hidden=!(plot||['edge','polygon','line','acreage','measure','split'].includes(tool));
+ const plot=byPoints()||areaOutline();
+ $('finish').hidden=freeVector()||!(plot||['edge','polygon','line','acreage','measure','split'].includes(tool));
  $('hint').textContent=plot?'逐点落笔 · Enter 或双击完成 · 退格回退 · Esc 取消':tools[tool][3];
  $('diamLabel').textContent=tool==='river'&&riverInk.profile==='flow'?'下游':tool==='border'||tool==='river'?'线宽':'直径';
  $('diamVal').title=tool==='river'?'下一笔的基准宽度，随当前缩放换算为地图单位':'画笔直径（屏幕像素）';
  $('smoothBox').hidden=!brushSize[tool]||plot;
  $('stylus').hidden=!brushSize[tool]||plot||tool==='river'&&riverInk.profile==='flat';
- if(pathModes[tool])dropdown(bar,pathChoices,pathModes[tool],v=>setPathMode(tool,v),'绘制方式');
+ brushOptions(bar);
  if(tool==='river'){
   dropdown(bar,plot?{flow:riverModes.flow,flat:riverModes.flat}:riverModes,riverInk.profile,v=>{riverInk.profile=v;localOptions();properties();overlay()},'河宽模式');
   if(riverInk.profile==='flow')quickNumber(bar,'上游',riverInk.head,1,100,v=>{riverInk.head=v;properties()},'%','上游占下游宽度的百分比');
@@ -180,15 +180,9 @@ function drawingOptions(bar){
   dropdown(bar,{even:'自然起伏',middle:'中段高峰',rise:'逐渐升高',pass:'中间山口',fall:'逐渐降低'},ink.profile||ink.rise,v=>{ink.profile=v;properties()},'峰形');
   for(let [s,k] of [['高度','high'],['坡度','steep']])quickNumber(bar,s,Math.round(100*ink[k]),5,100,v=>{ink[k]=v/100;properties()},'%')
  }
- if(penModes[tool]){
-  dropdown(bar,{straight:tool==='edge'?'逐点勾边':'折线',bezier:'贝塞尔钢笔'},penModes[tool],v=>{
-   penModes[tool]=v;if(vertices.length)notePath();localOptions();overlay()
-  },'绘制方式');
-  if(tool==='edge')$('curved').hidden=penEnabled()
- }
  if(penEnabled())$('hint').textContent='单击画折角 · 按住拖出曲线手柄 · Enter 完成 · 退格撤销节点';
  if(tool==='recoast'&&!penEnabled())bar.append(el('span','barHint','从岸边画回同一条岸线 · 绿色端点表示已吸附'));
- if(tool==='region'||tool==='split'||tool==='edge'&&[3,4].includes($('operation').selectedIndex)){
+ if(tool==='region'||tool==='eraser'&&eraseTarget==='region'||tool==='split'||tool==='edge'&&[3,4].includes($('operation').selectedIndex)){
   let regions=currentRegions();
   dropdown(bar,{'':'选择政区',...Object.fromEntries(regions.map(r=>[r.id,r.name]))},regions.some(r=>r.id===regionId)?regionId:'',v=>{
    if(v)highlight(reg(v));else{selected=regionId=scope;refresh()}

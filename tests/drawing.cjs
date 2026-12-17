@@ -53,7 +53,7 @@ fs.mkdirSync(out,{recursive:true});
  await p.locator('#localOpts button').filter({hasText:'首尾宽度'}).click();
  await p.locator('#fields input').nth(0).fill('3');await p.locator('#fields input').nth(1).fill('16');await ck('#accept');
  assert(await ev(()=>Math.abs(active().radii[0]-1.5)<.001&&Math.abs(active().radii.at(-1)-8)<.001));
- await tool('dry');await drag(570,264,570,337);
+ await ck('#paintErase');await p.selectOption('[aria-label="擦除范围"]','water');await drag(570,264,570,337);
  assert(await ev(()=>{const [a,z]=doc.features;return doc.features.length===2&&a.pts.at(-1)[0]<z.pts[0][0]&&z.radii[0]>a.radii.at(-1)&&a.radii[0]===1.5&&z.radii.at(-1)===8}));
  await tool('river');await p.selectOption('select[title="河宽模式"]','flat');await drag(90,400,380,420);
  assert(await ev(()=>active().radii.every(v=>v===11)));

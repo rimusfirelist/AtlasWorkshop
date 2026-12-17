@@ -12,8 +12,9 @@ function addGeo(kind,points){
  const geometry=kind==='point'?{x:points[0][0],y:points[0][1]}:kind==='line'?{pts:points}:{rings:calc([points],[],'add')};
  if(geometry.rings&&!geometry.rings.length){toast('无法闭合，检查节点');return false}
  let o={id:id(),type:'vector',layerId:l.id,name:'',attrs:{},...geometry};
+ const before=doc;
  if(!layerBy(l.id)){makeLayer(l,[o]);layer='';refresh()}
- else{layer='';addObject(o)}return true
+ else{layer='';addObject(o)}return before!==doc
 }
 function drawVertex(k,e,p){
  if(measureFixed)cancelPoints();
@@ -29,6 +30,10 @@ function drawVertex(k,e,p){
 }
 function completeDrawing(free=false){
  cancelStamp();
+ if(areaOutline()){
+  if(vertices.length<3)return toast('至少需要三个点');
+  const before=doc;commitArea(calc([penPath(vertices,true)],[],'add'));if(before!==doc)cancelPoints();return
+ }
  if(byPoints()){
   if(vertices.length<2)return toast('请至少放置两个点');
   if(tool!=='recoast'&&blocked(tool))return;
@@ -39,7 +44,7 @@ function completeDrawing(free=false){
  if(tool==='edge')return closeOutline();
  if(tool==='split')return splitDistrict();
  if(tool==='measure'||tool==='acreage'){measureFixed=true;overlay();return}
- if(!['line','polygon'].includes(tool))return;
+ if(freeVector()||!['line','polygon'].includes(tool))return;
  if(vertices.length<(tool==='polygon'?3:2))return toast('控制点不足');
  if(addGeo(tool,penPath(vertices,tool==='polygon')))cancelPoints()
 }

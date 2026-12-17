@@ -58,7 +58,7 @@ function intersectsScope(o,rs){
 }
 function visibleObject(o){
  const l=layerBy(keyOf(o));
- return !!l?.visible&&!o.hide&&(o.type?(!localOnly()||!o.worldOnly&&(o.path||intersectsScope(o,reg(scope).rings))):o.parent===scope)
+ return !!l?.visible&&!o.hide&&(o.type?(!localOnly()||!o.worldOnly&&(o.path||intersectsScope(o,reg(scope).rings))):o.parent===scope&&!o.hide)
 }
 function pickAt(p,paths=false){
  if(localOnly()&&!inRegion(p))return;
@@ -305,6 +305,7 @@ function interiorPoint(rs){
 function splitDistrict(){
  const r=reg(regionId);
  if(!r?.rings.length||child(r.id).length)return toast('请选择尚无下级的政区');
+ if(protectedRegion(r))return toast('请先解锁并显示目标政区');
  if(blocked('region'))return;
  let halves;
  try{halves=partitionRings(r.rings,vertices)}catch(e){return toast(e.message,4500)}

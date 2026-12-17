@@ -71,7 +71,7 @@ function quickButton(target,x){
  const b=button(target,x.name,()=>activateDraw(x),'drawSample');
  b.dataset.draw=x.id;b.prepend(x.icon());
  b.title=x.name;
- b.dataset.tip=(x.tag?'单击连续盖印 · 画线中可临时放置一次':x.id.startsWith('biome.')?'拖动绘制 · Alt 擦除同类地表':tools[x.id]?.[3]||'逐点绘制 · Enter 或双击完成')+' · 右键'+(favorites.includes(x.id)?'移出收藏':'收藏');
+ b.dataset.tip=(x.tag?'单击连续盖印 · 画线中可临时放置一次':x.id.startsWith('biome.')?'拖动绘制 · Alt 取样 · E 擦除':tools[x.id]?.[3]||'逐点绘制 · Enter 或双击完成')+' · 右键'+(favorites.includes(x.id)?'移出收藏':'收藏');
  b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();starDraw(x)};
  return b
 }

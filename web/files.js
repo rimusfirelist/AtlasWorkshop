@@ -81,24 +81,31 @@ function checkDocument(o){
 let savedStamp=null,dbHandle=null,pendingAuto=0;
 // Editing state is saved independently of committed geometry, including an unfinished path.
 let pathRevision=0;
-const pathTools=['recoast','river','ridge','border','edge','split','line','polygon'];
+const pathTools=[...areaTools,'recoast','river','ridge','border','edge','split','line','polygon'];
 function notePath(){
  if(!pathTools.includes(tool))return;
  pathRevision++;dirty=true;scheduleSave();host?.postMessage({cmd:'dirty',value:true});
  if(!$('fileTitle').textContent.endsWith('  •'))$('fileTitle').textContent+='  •'
 }
 function pendingPath(){
+ if(heldTool?.switched&&heldTool.draft&&!vertices.length)return heldTool.draft;
  if(!vertices.length||!pathTools.includes(tool))return;
  const {high,steep,side,profile,rise,style,snap}=ink;
- return {tool,pts:vertices.slice(),preset:drawPreset,mode:pathModes[tool]||penModes[tool],handles:penEnabled()?vertices.map(p=>handles.get(p)):undefined,target:activeVector,regionId,
+ return {tool,pts:vertices.slice(),preset:drawPreset,mode:activeTip(),surface:biome,eraseTarget,eraseLayer,handles:penEnabled()?vertices.map(p=>handles.get(p)):undefined,target:activeVector,regionId,
   operation:$('operation').selectedIndex,smoothEdge,diameter:brushSize[tool],river:{...riverInk},
-  pen:{high,steep,side,profile,rise,style,snap}}
+  pen:{high,steep,side,profile,rise,style,snap,icon:ink.icon}}
 }
 function resumePath(s){
  if(!s)return;
  const k=s.tool;
  if(!pathTools.includes(k)||!Array.isArray(s.pts)||!s.pts.length||s.pts.some(p=>!Array.isArray(p)||p.length!==2||!p.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7)))return toast('未完成的路径无效，已保留地图');
  if(s.preset&&!(s.preset===k||Object.hasOwn(presets,s.preset)&&presets[s.preset][1]===k))return toast('路径样式无效，已保留地图');
+ if(tips[k]){
+  tips[k]=s.mode==='bezier'?'bezier':'straight';
+  if(Object.hasOwn(biomes,s.surface))biome=s.surface;
+  if(Object.hasOwn(eraseKinds,s.eraseTarget))eraseTarget=s.eraseTarget;
+  if(layerBy(s.eraseLayer)?.kind)eraseLayer=s.eraseLayer
+ }
  if(pathModes[k])pathModes[k]=['curve','bezier'].includes(s.mode)?s.mode:'straight';
  if(penModes[k])penModes[k]=s.mode==='bezier'?'bezier':'straight';
  if(s.mode==='bezier'&&Array.isArray(s.handles))s.pts.forEach((p,i)=>{
@@ -122,13 +129,15 @@ function resumePath(s){
  chooseTool(k,s.preset||'');
  if(Number.isInteger(s.operation)&&$('operation').options[s.operation])$('operation').selectedIndex=s.operation;
  if(k==='border')ink.style=$('operation').value;
+ if(k==='eraser'&&s.pen?.style&&['国界','停火线','长城'].includes(s.pen.style))ink.style=s.pen.style;
+ if(k==='eraser'&&typeof s.pen?.icon==='string'&&symbolFor(s.pen.icon))ink.icon=s.pen.icon;
  vertices=s.pts.slice();localOptions();syncPointActions();requestPaint();toast('已恢复 '+vertices.length+' 个控制点 · 可继续落笔或按 Enter 完成')
 }
 function snapshot(){return packEpochs({...doc,comparison:comparisonState(),pendingPath:pendingPath(),workspaces:saveProjectSpaces(),format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
 function loadProject(next,restored=false,startup=false){
  const {pendingPath:path,comparison:secondView,...o}=checkDocument(next);
  if(!startup&&dirty&&pendingAuto)writeDraft(snapshot(),nextSave);
- clearTimeout(pendingAuto);pendingAuto=0;nextSave++;pathRevision++;resetWorkspace();resetViews(secondView);
+ clearTimeout(pendingAuto);pendingAuto=0;nextSave++;pathRevision++;resetWorkspace();resetViews(secondView);resetBrushSession();foldedRegions.clear();
  clearTimeout(toastId);$('notice').textContent='';cursor=null;closeShelf();
  if(typeof o.projectId!=='string'||!/^[a-z0-9]{8,64}$/.test(o.projectId))o.projectId=id();
  doc=o;past=[];future=[];selected=regionId=scope=reg(o.focus)?.id||'';dirty=restored;layer='';
@@ -267,9 +276,9 @@ $('export').onclick=()=>modal('导出地图',a=>{
  }
 },'导出');
 $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
- note(a,'01   新建空白地图或拖入 .atlas 工程。图层面板的参考图可导入自己的手稿。B 画陆，E 挖海，P 逐点描边，W 推拉海岸。');
- note(a,'02   R 画河，L 画湖，D 擦水系，M 画山，按住 Alt 擦山。P 也能围出湿地和旱区。工具上栏设置压感。V 选择对象后可调整属性或按 Delete 删除。');
- note(a,'03   添加政区后按 G 涂抹，或 P 沿边闭合划入。双击或点 › 进入政区，继续添加下级。世界层显示国家，进入后显示下一级。');
+ note(a,'01   新建空白地图或拖入 .atlas 工程。图层面板的参考图可导入自己的手稿。B 恢复笔刷，E 擦当前属性。轻按切换，长按临时使用。F5 调整笔刷设置。');
+ note(a,'02   R 画河，L 画湖，D 擦水系，M 画山，Alt 单击吸取当前类别，E 擦除。地理笔刷可取道路、山河与海陆，选政区后可取政区。标注笔刷可取群系、符号和文字样式。工具上栏设置压感。V 选择对象后可调整属性或按 Delete 删除。');
+ note(a,'03   添加政区后按 G 涂抹，或 P 沿边闭合划入。点 › 进入政区，点 + 添加下级。政区树支持锁定、隐藏、同级排序、F2 重命名和整理重叠。世界层显示国家，进入后显示下一级。');
  note(a,'04   S 标符号，T 写地名，K 设置图例。I 测距。滚轮缩放，按空格拖动平移。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。');
  note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。逐点路径也能保存。每个工程保留五份自动草稿。工程包含导入的参考图。');
  note(a,'06   X 沿线切分无下级的政区，起点和终点都要在虚线框外。A 直接编辑节点。拖动节点移动，单击线段插点，选中节点按 Delete 删除。Q 框选，Shift 追加。1 / 2 / 3 分别绘制点、线、面，J 绘制地表。');
@@ -294,5 +303,5 @@ if(host)host.addEventListener('message',e=>{
  if(m.type==='error')toast(m.text)
 });
 window.addEventListener('beforeunload',e=>{if(dirty&&!host){e.preventDefault();e.returnValue=''}});
-bootViews();bootDrawBar();bootToolbar();bootHelp();bootWorkspace();resize();loadProject(doc,false,true);chooseTool('land');new ResizeObserver(resize).observe(stage);
+bootViews();bootRegionTree();bootDrawBar();bootToolbar();bootBrushes();bootHelp();bootWorkspace();resize();loadProject(doc,false,true);chooseTool('land');new ResizeObserver(resize).observe(stage);
 if(host){host.postMessage({cmd:'driver',value:tablet.driver});host.postMessage({cmd:'ready'})}

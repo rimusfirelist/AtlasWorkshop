@@ -1,0 +1,76 @@
+#brushHead{flex:none;background:var(--panel);border-block:1px solid var(--black);padding:5px;display:grid;gap:4px}
+.brushRow,.brushTabs,.brushInfo{display:flex;gap:3px;align-items:center}
+.brushRow button,.brushTabs button{flex:1;min-width:0;gap:4px;padding:4px 3px}
+.brushRow button.on,.brushTabs button.on,.brushGrid button.on{background:var(--sel);box-shadow:inset 0 -2px var(--accent)}
+#paintBrush,#paintErase{font-weight:600;height:31px}
+#brushHead.erasing #paintErase{background:#734940;box-shadow:inset 0 -2px #faa78b}
+#brushGear{display:flex;background:var(--low);width:100%;padding:4px 6px;justify-content:start;min-width:0;gap:5px;height:28px;border:1px solid var(--edge)}
+#brushTitle{min-width:0;text-overflow:ellipsis;overflow:hidden}
+#brushGear b{font-size:16px;margin-left:auto}
+#brushChip{flex:none;width:14px;height:14px;box-shadow:0 0 0 1px #888;border-radius:2px}
+#brushHead .brushRow:last-child button{height:23px}
+#brushHead .brushRow:last-child{border-radius:3px;background:var(--low)}
+#brushHead .brushRow:last-child button.on{color:var(--accent);background:var(--edge);box-shadow:none}
+#rail.compact #paintBrush,#rail.compact #paintErase{font-size:0;gap:0}
+#rail.compact #brushTitle,#rail.compact #brushGear b{display:none}
+#rail.compact #brushGear{justify-content:center}
+#rail.single .brushRow{flex-direction:column}
+#rail.single #brushHead button{width:100%}
+#rail.single #brushHead{padding:3px}
+#rail.compact .brushRow:last-child{font-size:11px}
+#rail:not(.compact) #tools button{justify-content:start;padding:2px 5px;height:27px}
+#rail:not(.compact) #tools .groupTitle{height:19px;margin-top:4px}
+#tools .groupTitle{color:#b7c4cf}
+#brushSettings{position:fixed;z-index:82;width:min(343px,52vw);left:calc(var(--brushLeft,142px) + 3px);top:var(--brushTop,114px);max-height:calc(100dvh - var(--brushTop,114px) - 12px);overflow:auto;scrollbar-width:thin;padding:11px;background:var(--panel);border:1px solid var(--black);box-shadow:0 6px 23px #0008;border-radius:5px}
+#brushSettings .brushRow{padding:0 1px 7px;border-bottom:1px solid var(--black);margin-bottom:8px;font-size:13px}
+#brushSettings .brushRow:first-child button{max-width:28px;font-size:16px;height:22px}
+#brushSettings p{font-size:12px;color:var(--dim);line-height:1.65;margin:8px 2px}
+#brushSettings .row{min-height:30px}
+#brushSettings .row>span{min-width:88px}
+#brushSettings .row select{flex:1;min-width:0}
+#brushSettings .row input[type=range]{flex:1;min-width:80px}
+.brushTabs{background:var(--low);padding:3px}
+.brushGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.brushGrid button{justify-content:start;background:var(--low);height:28px}
+.brushInfo{justify-content:space-between;margin:10px 0 5px;border-block:1px solid var(--edge);padding:7px 2px}
+.brushInfo span{color:var(--dim);font-size:11px}
+.strokePreview{display:block;width:100%;max-height:60px;margin:7px 0;border-radius:3px}
+.regionRow{gap:2px;padding:1px 3px;min-height:29px}
+.regionRow .regionFold{margin-left:var(--nest)}
+.regionRow button{padding:1px;width:21px;flex:none;color:var(--dim);opacity:.78}
+.regionRow button svg{height:14px;width:14px}
+.regionRow .active{color:#f7c589;opacity:1}
+.regionRow i{margin-inline:2px 5px}
+.regionRow.muted span{opacity:.55}
+.regionRow.dropRegion{box-shadow:inset 0 2px var(--accent)}
+#regions .addrow{gap:1px;flex-wrap:wrap}
+#regions .addrow button{padding:3px 5px}
+#brushSettings [type=checkbox]{accent-color:var(--accent)}
+.sampleTip{position:fixed;pointer-events:none;background:#202427f5;border:1px solid #718291;border-radius:4px;padding:5px 9px;font-size:12px;color:#e5efff;z-index:95;max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.savedBrushes{margin-top:7px}
+.savedBrushes select{min-width:0;flex:1}
+.savedBrushes button,.brushRow strong ~ button{flex:none;padding:3px 6px}
+.eraseChoices{display:flex;gap:4px;flex-wrap:wrap}
+.eraseChoices select{max-width:100%}
+#brushSettings .row input[type=range]{min-width:0}
+#brushSettings .row select{max-width:70%}
+@media(max-height:690px){#rail:not(.compact) #tools .groupTitle{margin:2px;height:5px}#rail:not(.compact) #tools button{height:25px}}
+#inkPanel{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:5px 8px;container-type:size}
+#inkPanel .brushTabs{flex:none}
+.inkWheel{position:relative;flex:none;width:min(100%,max(134px,calc(100cqh - 64px)));aspect-ratio:1;align-self:center;margin:auto}
+.inkWheel svg{display:block;width:100%;height:100%}
+.inkWheel g{cursor:pointer}
+.inkWheel g path{pointer-events:visiblePainted}
+.inkWheel text{font:600 12px "Microsoft YaHei",sans-serif;text-anchor:middle;pointer-events:none;fill:#161b21}
+.inkWheel text[fill=white]{fill:white}
+.inkWheel g:is(:hover,:focus,[aria-pressed=true]) path{stroke:white;stroke-width:3px;filter:brightness(1.13)}
+.inkWheel .wheelCenter{position:absolute;inset:25%;width:50%;height:50%;border-radius:100%;background:var(--low);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px}
+.wheelCenter i{width:22%;aspect-ratio:1;border-radius:100%;box-shadow:0 0 0 1px #a0a0a0}
+.wheelCenter strong{max-width:92%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.wheelCenter small,.inkHistory small{color:var(--dim);font-size:11px}
+.inkHistory{height:25px;flex:none;display:flex;align-items:center;gap:3px}
+.inkHistory small{white-space:nowrap}
+.inkHistory button{height:23px;min-width:0;flex:1;max-width:28px;padding:2px;color:white;box-shadow:inset 0 0 0 1px #fff4}
+.inkHistory button svg{width:15px;filter:drop-shadow(0 1px 1px #000c)}
+.inkHistory button:hover{outline:1px solid white}
+@container(max-height:230px){.inkWheel .wheelCenter{font-size:11px}.wheelCenter small{display:none}.inkWheel text{font-size:14px}}

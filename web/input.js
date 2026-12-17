@@ -16,6 +16,7 @@ function territory(shape,erase){
  const region=reg(regionId);
  if(!region||regionId===scope)return toast('请先选择或新建当前层的政区');
  if(blocked('region'))return;
+ if(protectedRegion(region))return toast('目标政区已锁定或隐藏');
  let mask=reg(region.parent)?.rings||doc.rings;
  let a=bool(mask,shape,'keep');
  if(!a.length)return toast('范围没有落在上级陆地内');
@@ -23,13 +24,13 @@ function territory(shape,erase){
  let regions=doc.regions.map(r=>{
   let rings;
   if(!erase&&r===region)rings=bool(r.rings,a,'add');
-  else if(chain(r.id).some(t=>group.has(t.id)))rings=bool(r.rings,a,'cut');
+  else if(chain(r.id).some(t=>group.has(t.id))&&overlappingArea(r.rings,a))rings=bool(r.rings,a,'cut');
   else return r;
   let z={...r,rings};
   if(rings.length&&(z.x==null||!contains(rings,[z.x,z.y])))[z.x,z.y]=interiorPoint(rings);
   return z
  });
- change({regions},erase?'划出政区':'划入政区',regionId)
+ change({regions},erase?'划出政区':'划入政区',regionId,{territory:true})
 }
 function splitRiver(f,mask){
  if(!overlaps(bounds(f.pts),bounds(mask)))return [f];
@@ -41,44 +42,22 @@ function splitRiver(f,mask){
 function applyShape(kind,mask){
  if(!mask.length)return;
  if(kind==='region'||kind==='subtract')return territory(mask,kind==='subtract');
- if(localOnly()&&['unridge','wet','arid','lake','dry'].includes(kind)){
+ if(kind==='unridge'||kind==='unbiome'||kind==='dry')return eraseShape(mask,{unridge:'ridge',unbiome:'biome',dry:'water'}[kind]);
+ if(localOnly()&&['wet','arid','lake'].includes(kind)){
   mask=bool(mask,reg(scope).rings,'keep');if(!mask.length)return toast('请在当前政区内绘制')
  }
- if(kind==='unridge'){
-  if(blocked('ridge'))return;
-  let features=doc.features.flatMap(f=>{
-    if(f.hide||f.type!=='ridge'||!overlaps(bounds(f.pts),bounds(mask)))return [f];
-    if(f.pts.length===1)return contains(mask,f.pts[0])?[]:[f];
-    return splitRiver(f,mask)
-  });
-  return change({features},'擦除山脉','')
- }
- if(kind==='biome'||kind==='unbiome'){
+ if(kind==='biome'){
   if(blocked('pattern'))return;
-  let base=localOnly()?reg(scope).rings:doc.rings,rs=bool(base,mask,'keep');
+  const base=localOnly()?reg(scope).rings:doc.rings,rs=bool(base,mask,'keep');
   if(!rs.length)return toast('请在陆地上绘制地表');
-  if(kind==='unbiome'){
-   const features=doc.features.flatMap(f=>{
-    if(f.type!=='pattern'||f.style!==biome||f.hide||!overlaps(bounds(rs),bounds(f.rings)))return [f];
-    const rings=bool(f.rings,rs,'cut');return rings.length?[{...f,rings}]:[]
-   });change({features},'擦除'+biome,'')
-  }else{
-   let f=doc.features.find(f=>f.type==='pattern'&&f.style===biome&&f.brushed&&!f.hide&&overlaps(bounds(rs),bounds(f.rings)));
-   if(f)swap(f,{rings:bool(f.rings,rs,'add')});else addObject({type:'pattern',style:biome,name:biome,brushed:true,rings:rs})
-  }return
+  const f=doc.features.find(f=>f.type==='pattern'&&f.style===biome&&f.brushed&&!f.hide&&!f.locked&&overlaps(bounds(rs),bounds(f.rings)));
+  if(f)swap(f,{rings:bool(f.rings,rs,'add')});else addObject({type:'pattern',style:biome,name:biome,brushed:true,rings:rs});
+  return
  }
  if(kind==='wet'||kind==='arid'){
   let rings=bool(doc.rings,mask,'keep');
   if(rings.length)addObject({type:'pattern',name:kind==='wet'?'湿地':'旱区',style:kind==='wet'?'湿地':'旱区',rings});
   return
- }
- if(kind==='dry'){
-  const waterLayers=['lake','river'].filter(k=>layerBy(k).visible&&!layerBy(k).locked);
-  if(!waterLayers.length)return toast('请先显示并解锁湖泊或河道图层');
-  const features=doc.features.flatMap(f=>{
-   if(f.hide||!waterLayers.includes(f.type))return [f];if(f.type==='river')return splitRiver(f,mask);
-   if(f.type!=='lake')return [f];let rs=bool(f.rings,mask,'cut');return rs.length?[{...f,rings:rs}]:[]
-  });change({features},'擦除水系','');return
  }
  if(kind==='lake'){
   const rings=bool(doc.rings,mask,'keep');if(!rings.length)return toast('请在陆地上绘制湖泊');
@@ -91,15 +70,26 @@ function applyShape(kind,mask){
   else if(!bool(mask,reg(scope).rings,'keep').length)return rangeWarning();
   if(!mask.length)return rangeWarning()
  }
- const added=cut?[]:bool(mask,doc.rings,'cut');
- if(!cut&&!added.length)return;
- const touchedRegions=cut?doc.regions.filter(r=>r.rings.length&&overlaps(bounds(mask),bounds(r.rings))):chain(regionId||scope);
+ const added=cut?[]:bool(mask,doc.rings.filter(r=>overlaps(bounds(mask),bounds(r))),'cut');
+ let features=doc.features;
+ if(!cut){
+  const fill=localOnly()?bool(reg(scope).rings,mask,'keep'):mask;
+  const layers=new Map(doc.layers.map(l=>[l.id,l]));
+  const lakes=doc.features.filter(f=>coverageOf(f,layers)==='water'&&overlappingArea(f.rings,fill));
+  if(lakes.some(f=>f.hide||f.locked||blocked(keyOf(f))))return toast('请先显示并解锁相交的湖面');
+  if(lakes.length)features=doc.features.flatMap(f=>{
+   if(!lakes.includes(f))return [f];
+   const rings=bool(f.rings,fill,'cut');return rings.length?[{...f,rings}]:[]
+  });
+  if(!added.length){if(lakes.length)change({features},'回填湖面');return}
+ }
+ const touchedRegions=cut?doc.regions.filter(r=>overlappingArea(r.rings,mask)):chain(regionId||scope);
  if(touchedRegions.length&&blocked('region'))return;
  let regions=doc.regions.map(r=>{
   if(!touchedRegions.includes(r))return r;
-  let rings=bool(r.rings,cut?mask:added,cut?'cut':'add'),z={...r,rings};if(z.x==null&&rings.length)[z.x,z.y]=interiorPoint(rings);return z
+  return regionWithShape(r,bool(r.rings,cut?mask:added,cut?'cut':'add'))
  });
- change({rings:bool(doc.rings,mask,cut?'cut':'add'),regions},cut?'切去陆地':'添加陆地')
+ change({rings:bool(doc.rings,mask,cut?'cut':'add'),regions,features},cut?'切去陆地':'添加陆地',undefined,{sea:cut?mask:null})
 }
 function closeOutline(){
  if(vertices.length<3)return toast('至少需要三个控制点');
@@ -109,6 +99,15 @@ function closeOutline(){
 $('finish').onclick=e=>completeDrawing(e.shiftKey);
 function commitStroke(g){
  let {pts,radii,k}=g;
+ if(k==='eraser'&&g.erase==='relief'){
+  if(localOnly()||!doc.dem||blocked('elevation'))return toast('降低高程需要全图可编辑的高程网格');
+  return sculptGrid(doc.dem,{...g,lower:true})
+ }
+ if(k==='eraser')return eraseShape(outline(pts,radii),g.erase||eraseTarget);
+ if(freeVector(k)){
+  if(pts.length<(k==='polygon'?3:2))return toast('请拖动绘制一段路径');
+  return addGeo(k,abbr(pts,.8/view.s))
+ }
  if(k==='recoast')return replaceCoast(pts);
  if(k==='elevate'&&localOnly())return toast('全图高程请在跨区绘制或世界视图下修改');
  if(k==='elevate')return sculptGrid(doc.dem,g);
@@ -143,12 +142,12 @@ function overlay(){
  if(vertices.length){
   let r=cursor&&!oneShot&&!measureFixed&&gesture?.k!=='handle'?vertices.concat([cursor]):vertices;
   if(penEnabled()){
-   handleOverlay(c);r=penPath(r,tool==='edge'||tool==='polygon')
+   handleOverlay(c);r=penPath(r,areaOutline()||tool==='edge'||tool==='polygon')
   }else if(byPoints())r=pathPoints(r);
   if(tool==='recoast')coastPreview(c,r);
   if(tool==='river')renderWetStroke(c,{pts:r});
   c.beginPath();for(let q of (tool==='edge'&&smoothEdge&&!penEnabled()?soften(2,r,true):r))c.lineTo(...screen(...q));
-  if(['edge','acreage','polygon'].includes(tool)){c.closePath();c.fillStyle='#1970ff26';c.fill('evenodd')}
+  if(areaOutline()||['edge','acreage','polygon'].includes(tool)){c.closePath();c.fillStyle='#1970ff26';c.fill('evenodd')}
   c.strokeStyle='#1364cc';c.lineWidth=1.8;if(tool!=='river')c.stroke();
   c.fillStyle='#fdf9e9';for(let q of vertices){c.beginPath();c.arc(...screen(...q),3.2,0,7);c.fill();c.stroke()}
   if(tool==='measure'||tool==='acreage')showMeasurement(r)
@@ -161,7 +160,7 @@ function overlay(){
   c.fillStyle='#173f48';c.font='bold 15px Microsoft YaHei';c.fillText(k==='select'?gesture.object?.text||gesture.object?.name||'移动':'推拉',x+6,y-6);return
  }
  c.save();c.globalAlpha=.72;c.lineJoin=c.lineCap='round';
- c.strokeStyle=c.fillStyle=({biome:biomes[biome],unbiome:doc.land,unridge:'#faebce',cut:doc.sea,land:reg(regionId)?.color||doc.land,dry:'#fff6e0',lake:'#5fafd7',river:'#16769d',region:reg(regionId)?.color,border:'#634152',ridge:'#756047'})[k]||'#15776a';
+ c.strokeStyle=c.fillStyle=({eraser:'#e36060',biome:biomes[biome],unbiome:doc.land,unridge:'#faebce',cut:doc.sea,land:reg(regionId)?.color||doc.land,dry:'#fff6e0',lake:'#5fafd7',river:'#16769d',region:reg(regionId)?.color,border:'#634152',ridge:'#756047'})[k]||'#15776a';
  if(pts.length===1){c.beginPath();c.arc(...screen(...pts[0]),radii[0]*view.s,0,7);c.fill()}
  for(let i=1;i<pts.length;i++){c.lineWidth=2*radii[i]*view.s;c.beginPath();c.moveTo(...screen(...pts[i-1]));c.lineTo(...screen(...pts[i]));c.stroke()}
  c.restore()
@@ -173,7 +172,7 @@ function dot(e){
  const pen=e.pointerType==='pen',v=readPressure(e);
  $('meter').value=e.buttons?v:0;$('pressure').textContent=(pen?'笔':tablet.driver==='wintab'?'WinTab':'指针')+' '+Math.round((e.buttons?v:0)*100)+'%';
  const z=doc.dem?.z[cellAt(doc.dem,p)];$('point').textContent=coordReadout(p)+(z==null?'':' · '+nice(z)+' m');
- let k=gesture?.k||tool,r=radius(e,k)*view.s,b=$('pointer');b.hidden=!brushSize[k]||space||byPoints(k);
+ let k=gesture?.k||tool,r=radius(e,k)*view.s,b=$('pointer');b.hidden=!brushSize[k]||space||byPoints(k)||tips[k]&&tips[k]!=='free';
  b.style.left=x+'px';b.style.top=y+'px';b.style.width=b.style.height=Math.max(3,(e.buttons?r*2:brushSize[k]||0))+'px'
 }
 function addSample(e,last=false){
@@ -188,14 +187,15 @@ hud.oncontextmenu=e=>e.preventDefault();
 hud.onpointerdown=e=>{
  if(gesture)return;
  const p=sample(e);let k=space||e.button===1||e.button===2||e.pointerType==='touch'?'pan':tool;
- if(e.pointerType==='pen'&&(e.button===5||e.buttons===32))k=['river','lake','width'].includes(tool)?'dry':tool==='ridge'?'unridge':tool==='elevate'?'elevate':'cut';
+ const back=e.pointerType==='pen'&&(e.button===5||e.buttons===32);
+ if(back)k='eraser';
  dot(e);document.activeElement?.blur();
  if(epochUI.playing){resetTimeline();syncTimeline()}
  if(k!=='pan'&&!$('compareBar').hidden&&e.clientX-stage.getBoundingClientRect().left<epochUI.split*W)return toast('左侧仅供对照，请在右侧编辑或关闭对照');
+ if(e.altKey&&!(k==='elevate'&&e.shiftKey)&&k!=='pan'&&(isBrush(k)||k==='eraser'))return sampleBrush(p);
  if(k!=='pan'&&oneShot)return dropStamp(p);
  if(k!=='pan'&&moveLegend(e))return;
- if(e.altKey&&k==='ridge')k='unridge';
- if(e.altKey&&k==='biome')k='unbiome';
+
  if(['box','node'].includes(k))return beginEdit(k==='box'&&lassoMode?'lasso':k,e,p);
  if(k==='select'&&e.shiftKey){let obj=pick(p);if(obj){
   if(!selection.size&&active())selection.add(selected);
@@ -211,8 +211,9 @@ hud.onpointerdown=e=>{
  if(k==='width')return beginWidth(e,p);
  if(k==='pour')return probeWater(p,e.shiftKey);
  if(k==='elevate'&&(!doc.dem||blocked('elevation')))return toast('先建立、显示并解锁高程');
- if(e.altKey&&k!=='elevate'&&k!=='pan'&&k!=='unridge'&&k!=='unbiome'){let r=currentRegions().find(o=>contains(o.rings,p));if(r)highlight(r);else{regionId=scope;selected=scope;refresh()}return}
- if(byPoints(k)||['point','line','polygon','edge','measure','acreage','split'].includes(k)){drawVertex(k,e,p);return}
+ if(e.altKey&&k!=='elevate'&&k!=='pan'){let r=currentRegions().find(o=>contains(o.rings,p));if(r)highlight(r);else{regionId=scope;selected=scope;refresh()}return}
+ if(!back&&tips[k]==='fill')return fillAt(p);
+ if(!back&&(areaOutline(k)||byPoints(k)||!freeVector(k)&&['point','line','polygon','edge','measure','acreage','split'].includes(k))){drawVertex(k,e,p);return}
  if(k==='marker'||k==='label'){
   if(blocked(k))return;
   if(localOnly()&&!inRegion(p))return toast('请选择当前政区内的位置');
@@ -226,7 +227,7 @@ hud.onpointerdown=e=>{
   });return
  }
  let object=k==='select'?pick(p):null;
- gesture={k,menu:e.button===2&&!space,lower:e.altKey||e.button===5||e.buttons===32,object,pts:[p],radii:[radius(e,k)],id:e.pointerId,x:e.clientX,y:e.clientY,start:view};
+ gesture={k,erase:back&&tool!=='eraser'?suggestedErase():eraseTarget,menu:e.button===2&&!space,lower:e.altKey||e.button===5||e.buttons===32,object,pts:[p],radii:[radius(e,k)],id:e.pointerId,x:e.clientX,y:e.clientY,start:view};
  hud.setPointerCapture(e.pointerId);if(k==='pan')hud.style.cursor='grabbing';queueOverlay()
 };
 hud.onpointermove=e=>{
@@ -263,7 +264,7 @@ hud.onpointerup=e=>{
 };
 hud.onpointercancel=()=>{gesture=null;overlay();requestPaint()};
 hud.onpointerleave=()=>{$('pointer').hidden=true;if(!gesture&&(tool==='recoast'||oneShot||vertices.length)){cursor=null;queueOverlay()}if(tool==='width'&&!gesture){widthHover=null;queueOverlay()}};
-hud.ondblclick=e=>{if(byPoints()||['line','polygon','edge','measure','acreage','split'].includes(tool))completeDrawing(e.shiftKey);else if(tool==='select'){const r=currentRegions().find(r=>contains(r.rings,sample(e)));if(r)enter(r.id)}};
+hud.ondblclick=e=>{if(areaOutline()||byPoints()||!freeVector()&&['line','polygon','edge','measure','acreage','split'].includes(tool))completeDrawing(e.shiftKey);else if(tool==='select'){const r=currentRegions().find(r=>contains(r.rings,sample(e)));if(r)enter(r.id)}};
 hud.onwheel=e=>{e.preventDefault();if(!gesture){let b=stage.getBoundingClientRect();zoomAt(Math.exp(-clamp(e.deltaY*(prefs.reverse?-1:1),-200,200)*.00195),e.clientX-b.left,e.clientY-b.top)}};
 window.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||e.target.matches('input:not([type=range]),textarea,select,[contenteditable]'))return;
@@ -275,7 +276,7 @@ window.addEventListener('keydown',e=>{
   else if(['s','o','n','e'].includes(key))$(({s:'save',o:'open',n:'new',e:'export'})[key]).click();
   return
  }
- if(key==='w'&&e.shiftKey){chooseTool('width');return}
+ if(key==='w'&&e.shiftKey){toolKey(e,'width');return}
  if(key===' '){space=true;e.preventDefault();return}
  if(key==='escape'){if(vertices.length||gesture||undoPoints.length)return cancelPoints();selectedNode=null;selection.clear();selected='';overlay();refresh();return}
  if(key==='backspace'){if(tool==='node')deleteVertex();else if(vertices.length)undoDrawing(false);return}
@@ -283,7 +284,7 @@ window.addEventListener('keydown',e=>{
  if(key==='delete'){if(tool==='node')deleteVertex();else removeSelected()}
  if(key==='f')fit();
  if(brushSize[tool]&&(key==='['||key===']')){$('diam').value=+$('diam').value+(key==='['?-2:2);$('diam').oninput()}
- for(let [k,d]of Object.entries(tools))if(!e.repeat&&d[1].toLowerCase()===key)choosePreset(k)
+ for(let [k,d]of Object.entries(tools))if(!e.repeat&&d[1]&&d[1].toLowerCase()===key)toolKey(e,k)
 });
 window.addEventListener('keyup',e=>{if(e.key===' ')space=false});
 window.addEventListener('blur',()=>{space=false;gesture=null;requestPaint()});

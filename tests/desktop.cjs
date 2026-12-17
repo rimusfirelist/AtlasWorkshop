@@ -21,7 +21,8 @@ assert(await p.evaluate(()=>contains(doc.rings,world(515,410))));
 await draw('cut',[500,120],[500,210]);assert(!await p.evaluate(()=>contains(doc.rings,world(500,188))));
 await p.click('#undo');assert(await p.evaluate(()=>contains(doc.rings,world(500,188))));await p.click('#redo');
 await draw('land',[510,194],[530,218]);await draw('lake',[350,335],[425,358]);await draw('river',[364,266],[379,305],[381,341]);await draw('ridge',[240,265],[330,240],[412,251]);
-await draw('dry',[369,312],[389,309]);
+await p.click('#paintErase');await p.selectOption('[aria-label="擦除范围"]','water');
+await p.mouse.move(r.x+369,r.y+312);await p.mouse.down();await p.mouse.move(r.x+389,r.y+309,{steps:14});await p.mouse.up();await wait(65);
 console.log('water split',await p.evaluate(()=>doc.features.map(f=>f.type)));assert(await p.evaluate(()=>doc.features.filter(f=>f.type==='river').length===2));
 await hi('marker');await p.mouse.click(r.x+680,r.y+465);await field('名称','东岸');await p.click('#accept');
 async function zone(n,fill){await p.click('#addRegion');await field('名称',n);if(fill)await p.check('#fields input[type=checkbox]');await p.click('#accept')}

@@ -58,7 +58,7 @@ function toolProperties(p){
  field(p,'直径 px',brushSize[tool],'number',v=>{brushSize[tool]=v;$('diam').value=v;settings()},{min:1,max:220}).id='propDiameter';
  button(p,'数位板与笔刷…',clickId('tablet'))
 }
-const paneNames={overview:'导航器',history:'历史记录',analysis:'分析',regions:'政区',layers:'图层',items:'对象',inspector:'属性',reliefPanel:'高程与水文',networkPanel:'交通网络',timePanel:'年代',layoutPanel:'版面'};
+const paneNames={inkPanel:'属性色环',overview:'导航器',history:'历史记录',analysis:'分析',regions:'政区',layers:'图层',items:'对象',inspector:'属性',reliefPanel:'高程与水文',networkPanel:'交通网络',timePanel:'年代',layoutPanel:'版面'};
 const paneNodes={},recordPairs={regions:['search','list'],layers:['layerSearch','layerList'],items:['itemSearch','itemList']};
 let savedLayout=readLocal(workspaceKey,{}),workspaceName='design',panes,hiddenWorkspace=false,previousTab='',panelIndex=20,resumeTable=false;
 function rememberWorkspace(){
@@ -67,6 +67,10 @@ function rememberWorkspace(){
 }
 function group(ids,active,height,place='right'){return {ids,active,place,weight:height,collapsed:false}}
 function initialLayout(name){
+ if(name==='paint')return {single:true,compact:true,left:265,right:innerWidth<1160?267:295,table:false,sections:[
+  group(['inkPanel','inspector','overview'],'inkPanel',52),
+  group(['regions','layers','items','history'],'regions',48)
+ ]};
  const data=name==='data',major={relief:'reliefPanel',network:'networkPanel',time:'timePanel',layout:'layoutPanel'}[name];
  const sections=[
   group(['overview','history','analysis'],data?'analysis':'overview',25),
@@ -313,7 +317,7 @@ function bootWorkspace(){
  loadWorkspace([...$('workspace').options].some(o=>o.value===name)&&name!=='focus'?name:'design')
 }
 
-const builtins={design:'绘图',data:'地理信息',relief:'地形',network:'交通',time:'年代',layout:'排版'};
+const builtins={design:'绘图',paint:'手绘',data:'地理信息',relief:'地形',network:'交通',time:'年代',layout:'排版'};
 const catalogKey='atlas.workspaces.3';
 let spaceCatalog=readLocal(catalogKey,[]).filter(s=>s&&typeof s.label==='string'&&(Object.hasOwn(builtins,s.key)||/^user_[a-z0-9]+$/.test(s.key)&&validLayout(s.base)));
 for(const [key,label] of Object.entries(builtins))if(!spaceCatalog.some(s=>s.key===key))spaceCatalog.push({key,label});

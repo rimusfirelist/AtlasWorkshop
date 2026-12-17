@@ -4,7 +4,7 @@ toolVariants.warp=()=>[['推拉岸线','W',()=>chooseTool('warp')],['重画海�
 pathModes.recoast='free';
 const penModes={line:'straight',polygon:'straight',edge:'straight'};
 const handles=new WeakMap();
-function penEnabled(k=tool){return (pathModes[k]||penModes[k])==='bezier'}
+function penEnabled(k=tool){return (pathModes[k]||penModes[k]||tips[k])==='bezier'}
 function pullHandle(g,e){
  const p=sample(e);
  if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<3)handles.delete(g.anchor);

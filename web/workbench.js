@@ -35,7 +35,7 @@ const biomeNames=Object.fromEntries(Object.keys(biomes).map(k=>[k,k]));
 function dropdown(root,options,value,fn,title){
  let n=el('select');n.title=title;n.setAttribute('aria-label',title);
  for(let [key,label] of Object.entries(options))n.add(new Option(label,key));
- n.value=value;n.onchange=()=>fn(n.value);root.append(n);return n
+ n.value=value;n.onchange=()=>{fn(n.value);if(root.id==='localOpts')n.blur()};root.append(n);return n
 }
 function localOptions(){
  syncDrawBar();
@@ -48,10 +48,10 @@ function localOptions(){
   if(tool==='marker')symbolOptions(bar);
   const size=el('input'),color=el('input');size.type='number';size.title='字号 px';size.min=6;size.max=120;size.value=ink.size;size.style.width='66px';
   color.title='标注颜色';color.type='color';color.value=ink.color;color.style.width='40px';
-  color.onchange=()=>{ink.color=color.value;properties()};size.onchange=()=>{size.value=ink.size=clamp(+size.value,6,120);properties()};
+  color.onchange=()=>{ink.color=color.value;properties();syncBrush()};size.onchange=()=>{size.value=ink.size=clamp(+size.value,6,120);properties()};
   bar.append(color,el('span','','字号'),size,el('span','','px'))
  }
- if(tool==='biome')dropdown(bar,biomeNames,biome,v=>{biome=v;syncDrawBar()},'自然地表');
+ if(tool==='biome')dropdown(bar,biomeNames,biome,v=>{biome=v;syncDrawBar();syncBrush()},'自然地表');
  if(tool==='node'){
   button(bar,'删除节点',deleteVertex);button(bar,'断开',splitAtNode);button(bar,'反向',reverseLine)
  }
@@ -68,6 +68,7 @@ function localOptions(){
   if(tool==='measure')button(bar,'校准比例',calibrate)
  }
  if(tool==='elevate')terrainControls(bar);
+ syncBrush();
 
  if(tool==='legend'){button(bar,'图例符号库…',()=>openSymbols(),'action');button(bar,'图面整饰',pageDialog)}
 }
@@ -84,7 +85,7 @@ function syncWorkbench(){
  syncTimeline();if(!$('history').hidden)drawHistory();
  for(let k of Object.keys(paneNodes))if(k.endsWith('Panel')&&!$(k).hidden)updateSpecialPanel(k);
  if(!$('dock').hidden)renderTable();
- if(Object.hasOwn(vectorKinds,tool)||['river','width','region','edge','split'].includes(tool))localOptions();syncPointActions()
+ if(Object.hasOwn(vectorKinds,tool)||['river','width','region','edge','split','eraser'].includes(tool))localOptions();syncPointActions()
 }
 let miniCache=null,miniView=null;
 function updateNavigator(){
