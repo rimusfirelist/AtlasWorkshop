@@ -21,6 +21,7 @@ const pathChoices={free:'手绘',straight:'折线',curve:'曲线',bezier:'贝塞
 const byPoints=(k=tool)=>!!pathModes[k]&&pathModes[k]!=='free';
 const pathPoints=ps=>pathModes[tool]==='curve'?soften(2,ps,false):penPath(ps);
 function choosePreset(k){
+ if(k==='land'&&!gesture&&!vertices.length)landOwner='';
  if(k==='dry')return useEraser('water');
  if(k==='createRegion')return $('addRegion').click();
  if(tools[k])return chooseTool(k,['line','polygon'].includes(k)?k:'');
@@ -58,10 +59,10 @@ const toolVariants={
  line:()=>[['普通线','2',()=>choosePreset('line')],...paletteExtras().slice(0,3)],
  polygon:()=>[['普通面','3',()=>choosePreset('polygon')],...paletteExtras().slice(3)],
  marker:()=>[['打开图例符号库…','',()=>openSymbols()],['新建自定义图标…','',()=>editSign()],null,...['capital','city','village','port','airport','peak','spring'].map(k=>[icons[k],'',()=>chooseSign(k)])],
- biome:()=>Object.keys(biomes).map(k=>[k,'',()=>{if(chooseTool('biome')){biome=k;localOptions()}}]),
+ biome:()=>[['新建标注笔刷…','',()=>customBrushDialog()],null,...Object.entries(surfaceOptions()).map(([k,name])=>[name,'',()=>selectSurface(k)])],
  river:()=>[...pathVariants('river'),null,...Object.entries(riverModes).map(([k,v])=>[v,'',()=>{if(chooseTool('river')){riverInk.profile=k;if(k==='pressure')pathModes.river='free';localOptions();properties()}}]),null,['按高程生成河网…','',()=>doc.dem?flowDialog():toast('请先在地形工作区建立高程')]],
  ridge:()=>pathVariants('ridge'),
- border:()=>[...pathVariants('border'),null,...['国界','停火线','长城'].map(v=>[v,'',()=>{if(chooseTool('border')){ink.style=$('operation').value=v;syncBrush()}}])],
+ border:()=>[...pathVariants('border'),null,...Object.keys(manualChoices()).map(v=>[v,'',()=>{if(chooseTool('border')){ink.style=$('operation').value=v;syncBrush()}}])],
  width:()=>[['局部调宽','Shift+W',()=>chooseTool('width')],['设置首尾宽度…','',()=>widthDialog()]]
 };
 function pathVariants(k){
@@ -151,6 +152,7 @@ function drawingOptions(bar){
  const b=$('tools').querySelector('.on');b?.classList.remove('on');b?.setAttribute('aria-pressed','false');
  const next=$('tools').querySelector('[data-tool="'+(['road','rail','route'].includes(drawPreset)?drawPreset:tool)+'"]');
  next?.classList.add('on');next?.setAttribute('aria-pressed','true');
+ if(tool==='border'&&$('operation').options[0])$('operation').options[0].text=manualChoices()[linkedBorder];
  const plot=byPoints()||areaOutline();
  $('finish').hidden=freeVector()||!(plot||['edge','polygon','line','acreage','measure','split'].includes(tool));
  $('hint').textContent=plot?'逐点落笔 · Enter 或双击完成 · 退格回退 · Esc 取消':tools[tool][3];
@@ -187,7 +189,8 @@ function drawingOptions(bar){
   dropdown(bar,{'':'选择政区',...Object.fromEntries(regions.map(r=>[r.id,r.name]))},regions.some(r=>r.id===regionId)?regionId:'',v=>{
    if(v)highlight(reg(v));else{selected=regionId=scope;refresh()}
   },'目标政区');
-  button(bar,'＋ 政区',()=>$('addRegion').click())
+  button(bar,'＋ 政区',()=>$('addRegion').click());
+  button(bar,'交界 · '+boundaryStyle().kind,()=>boundaryDialog()).title='设置本级与其他层级的政区交界'
  }
  syncPointActions()
 }

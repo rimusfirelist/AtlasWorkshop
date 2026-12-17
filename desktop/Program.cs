@@ -19,15 +19,16 @@ sealed class Workspace : Form
     readonly WebView2 web=new(){ Dock=DockStyle.Fill, DefaultBackgroundColor=Color.FromArgb(28,36,43) };
     readonly Tablet tablet=new();
     readonly string? source;
-    readonly bool verify;
+    readonly bool verify,paintWorkspace;
     bool dirty,ready;
     string? driver;
     string? lastPath;
     protected override bool ShowWithoutActivation => verify;
     public Workspace(string[] args)
     {
-        Text="Atlas Workshop 0.6.0   ·   绘图室（开发中）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
+        Text="Atlas Workshop 0.6.1   ·   绘图室（开发中）";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
         verify=args.Contains("--verify");
+        paintWorkspace=args.Contains("--paint");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));
         if(source==null)
         {
@@ -129,7 +130,7 @@ sealed class Workspace : Form
                     if(source!=null&&File.Exists(source))
                     {
                         var text=await File.ReadAllTextAsync(source);
-                        Send(new{type="loaded",data=text});
+                        Send(new{type="loaded",data=text,paintWorkspace});
                     }
                     if(verify)await Verify();
                     break;

@@ -50,8 +50,8 @@ function applyShape(kind,mask){
   if(blocked('pattern'))return;
   const base=localOnly()?reg(scope).rings:doc.rings,rs=bool(base,mask,'keep');
   if(!rs.length)return toast('请在陆地上绘制地表');
-  const f=doc.features.find(f=>f.type==='pattern'&&f.style===biome&&f.brushed&&!f.hide&&!f.locked&&overlaps(bounds(rs),bounds(f.rings)));
-  if(f)swap(f,{rings:bool(f.rings,rs,'add')});else addObject({type:'pattern',style:biome,name:biome,brushed:true,rings:rs});
+  const f=doc.features.find(f=>f.type==='pattern'&&surfaceKey(f)===biome&&f.brushed&&!f.hide&&!f.locked&&overlaps(bounds(rs),bounds(f.rings)));
+  if(f)swap(f,{rings:bool(f.rings,rs,'add')});else addObject({type:'pattern',...surfacePatch(biome),brushed:true,rings:rs});
   return
  }
  if(kind==='wet'||kind==='arid'){
@@ -81,15 +81,30 @@ function applyShape(kind,mask){
    if(!lakes.includes(f))return [f];
    const rings=bool(f.rings,fill,'cut');return rings.length?[{...f,rings}]:[]
   });
-  if(!added.length){if(lakes.length)change({features},'回填湖面');return}
  }
- const touchedRegions=cut?doc.regions.filter(r=>overlappingArea(r.rings,mask)):chain(regionId||scope);
+ // A land brush may claim only unassigned ground. G is the explicit boundary transfer tool.
+ const owner=!cut&&kind==='land'&&tool!=='edge'?landDistrict():null;
+ let claim=added;
+ if(owner){
+  if(protectedRegion(owner))return toast('所选政区隐藏或锁定，请重新选择陆地归属');
+  claim=scope?bool(bool(reg(scope).rings,mask,'keep'),added,'add'):mask;
+  for(const r of child(scope)){
+   if(!claim.length)break;
+   if(overlaps(bounds(claim),bounds(r.rings)))claim=bool(claim,r.rings.filter(a=>overlaps(bounds(a),bounds(claim))),'cut')
+  }
+ }
+ if(!cut&&!added.length&&!claim.length){
+  if(features!==doc.features)change({features},'回填湖面');
+  return
+ }
+ const touchedRegions=cut?doc.regions.filter(r=>overlappingArea(r.rings,mask)):chain(owner?.id||scope);
  if(touchedRegions.length&&blocked('region'))return;
  let regions=doc.regions.map(r=>{
   if(!touchedRegions.includes(r))return r;
-  return regionWithShape(r,bool(r.rings,cut?mask:added,cut?'cut':'add'))
+  const patch=cut?mask:r===owner?claim:added;
+  return patch.length?regionWithShape(r,bool(r.rings,patch,cut?'cut':'add')):r
  });
- change({rings:bool(doc.rings,mask,cut?'cut':'add'),regions,features},cut?'切去陆地':'添加陆地',undefined,{sea:cut?mask:null})
+ change({rings:cut||added.length?bool(doc.rings,mask,cut?'cut':'add'):doc.rings,regions,features},cut?'切去陆地':owner?'添加陆地 · '+owner.name:'添加陆地',undefined,{sea:cut?mask:null})
 }
 function closeOutline(){
  if(vertices.length<3)return toast('至少需要三个控制点');
@@ -123,7 +138,12 @@ function commitStroke(g){
   if(ink.snap&&k==='river'&&!g.free){const end=snap(pts.at(-1));if(distance(end,pts.at(-2))>.0001)pts[pts.length-1]=end}
   let width=2*radii.reduce((s,n)=>s+n,0)/radii.length;
   if(k==='river')addObject(riverWidths({type:k,color:riverInk.colour,flowHead:riverInk.head/100},pts,sampledRiver(pts,radii,brushSize.river/2/view.s),riverInk.profile));
-  else addObject({type:k,pts,width,role:ink.style,color:ink.style==='停火线'?'#9c3346':'#56495b'});
+  else{
+   const role=borderRole();
+   if(role==='隐藏')return toast('本层交界已隐藏，请指定独立界线类型');
+   const color=ink.style===linkedBorder?boundaryStyle().color:boundaryKinds[role]?.[0]||'#56495b';
+   addObject({type:k,pts,width,role,color})
+  }
  }else if(k==='ridge'){
   let r=brushSize.ridge*.5/view.s,high=radii.map(w=>Math.max(.1,ink.high*w/r));
   addObject({type:k,pts,r:Math.max(...radii),high,steep:ink.steep,side:ink.side,profile:ink.profile||ink.rise});
@@ -160,7 +180,7 @@ function overlay(){
   c.fillStyle='#173f48';c.font='bold 15px Microsoft YaHei';c.fillText(k==='select'?gesture.object?.text||gesture.object?.name||'移动':'推拉',x+6,y-6);return
  }
  c.save();c.globalAlpha=.72;c.lineJoin=c.lineCap='round';
- c.strokeStyle=c.fillStyle=({eraser:'#e36060',biome:biomes[biome],unbiome:doc.land,unridge:'#faebce',cut:doc.sea,land:reg(regionId)?.color||doc.land,dry:'#fff6e0',lake:'#5fafd7',river:'#16769d',region:reg(regionId)?.color,border:'#634152',ridge:'#756047'})[k]||'#15776a';
+ c.strokeStyle=c.fillStyle=({eraser:'#e36060',biome:surfaceColor(biome),unbiome:doc.land,unridge:'#faebce',cut:doc.sea,land:landDistrict()?.color||reg(scope)?.color||doc.land,dry:'#fff6e0',lake:'#5fafd7',river:'#16769d',region:reg(regionId)?.color,border:'#634152',ridge:'#756047'})[k]||'#15776a';
  if(pts.length===1){c.beginPath();c.arc(...screen(...pts[0]),radii[0]*view.s,0,7);c.fill()}
  for(let i=1;i<pts.length;i++){c.lineWidth=2*radii[i]*view.s;c.beginPath();c.moveTo(...screen(...pts[i-1]));c.lineTo(...screen(...pts[i]));c.stroke()}
  c.restore()

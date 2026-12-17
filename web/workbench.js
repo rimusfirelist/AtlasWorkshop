@@ -51,7 +51,10 @@ function localOptions(){
   color.onchange=()=>{ink.color=color.value;properties();syncBrush()};size.onchange=()=>{size.value=ink.size=clamp(+size.value,6,120);properties()};
   bar.append(color,el('span','','字号'),size,el('span','','px'))
  }
- if(tool==='biome')dropdown(bar,biomeNames,biome,v=>{biome=v;syncDrawBar();syncBrush()},'自然地表');
+ if(tool==='biome'){
+  dropdown(bar,surfaceOptions(),biome,selectSurface,'自然地表');
+  button(bar,'＋ 标注笔刷',()=>customBrushDialog())
+ }
  if(tool==='node'){
   button(bar,'删除节点',deleteVertex);button(bar,'断开',splitAtNode);button(bar,'反向',reverseLine)
  }
@@ -85,7 +88,7 @@ function syncWorkbench(){
  syncTimeline();if(!$('history').hidden)drawHistory();
  for(let k of Object.keys(paneNodes))if(k.endsWith('Panel')&&!$(k).hidden)updateSpecialPanel(k);
  if(!$('dock').hidden)renderTable();
- if(Object.hasOwn(vectorKinds,tool)||['river','width','region','edge','split','eraser'].includes(tool))localOptions();syncPointActions()
+ if(Object.hasOwn(vectorKinds,tool)||['land','biome','river','width','region','edge','split','eraser','border'].includes(tool))localOptions();syncPointActions()
 }
 let miniCache=null,miniView=null;
 function updateNavigator(){

@@ -1,7 +1,7 @@
 #brushHead{flex:none;background:var(--panel);border-block:1px solid var(--black);padding:5px;display:grid;gap:4px}
 .brushRow,.brushTabs,.brushInfo{display:flex;gap:3px;align-items:center}
 .brushRow button,.brushTabs button{flex:1;min-width:0;gap:4px;padding:4px 3px}
-.brushRow button.on,.brushTabs button.on,.brushGrid button.on{background:var(--sel);box-shadow:inset 0 -2px var(--accent)}
+.brushRow button.on,.brushTabs button.on,.brushTiles button.on{background:var(--sel);box-shadow:inset 0 -2px var(--accent)}
 #paintBrush,#paintErase{font-weight:600;height:31px}
 #brushHead.erasing #paintErase{background:#734940;box-shadow:inset 0 -2px #faa78b}
 #brushGear{display:flex;background:var(--low);width:100%;padding:4px 6px;justify-content:start;min-width:0;gap:5px;height:28px;border:1px solid var(--edge)}
@@ -30,8 +30,6 @@
 #brushSettings .row select{flex:1;min-width:0}
 #brushSettings .row input[type=range]{flex:1;min-width:80px}
 .brushTabs{background:var(--low);padding:3px}
-.brushGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
-.brushGrid button{justify-content:start;background:var(--low);height:28px}
 .brushInfo{justify-content:space-between;margin:10px 0 5px;border-block:1px solid var(--edge);padding:7px 2px}
 .brushInfo span{color:var(--dim);font-size:11px}
 .strokePreview{display:block;width:100%;max-height:60px;margin:7px 0;border-radius:3px}
@@ -55,22 +53,39 @@
 #brushSettings .row input[type=range]{min-width:0}
 #brushSettings .row select{max-width:70%}
 @media(max-height:690px){#rail:not(.compact) #tools .groupTitle{margin:2px;height:5px}#rail:not(.compact) #tools button{height:25px}}
-#inkPanel{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:5px 8px;container-type:size}
+#inkPanel{display:flex;flex-direction:column;gap:5px;padding:6px;overflow:hidden;container-type:size}
 #inkPanel .brushTabs{flex:none}
-.inkWheel{position:relative;flex:none;width:min(100%,max(134px,calc(100cqh - 64px)));aspect-ratio:1;align-self:center;margin:auto}
-.inkWheel svg{display:block;width:100%;height:100%}
-.inkWheel g{cursor:pointer}
-.inkWheel g path{pointer-events:visiblePainted}
-.inkWheel text{font:600 12px "Microsoft YaHei",sans-serif;text-anchor:middle;pointer-events:none;fill:#161b21}
-.inkWheel text[fill=white]{fill:white}
-.inkWheel g:is(:hover,:focus,[aria-pressed=true]) path{stroke:white;stroke-width:3px;filter:brightness(1.13)}
-.inkWheel .wheelCenter{position:absolute;inset:25%;width:50%;height:50%;border-radius:100%;background:var(--low);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px}
-.wheelCenter i{width:22%;aspect-ratio:1;border-radius:100%;box-shadow:0 0 0 1px #a0a0a0}
-.wheelCenter strong{max-width:92%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-.wheelCenter small,.inkHistory small{color:var(--dim);font-size:11px}
+.inkHistory small{color:var(--dim);font-size:11px}
 .inkHistory{height:25px;flex:none;display:flex;align-items:center;gap:3px}
 .inkHistory small{white-space:nowrap}
 .inkHistory button{height:23px;min-width:0;flex:1;max-width:28px;padding:2px;color:white;box-shadow:inset 0 0 0 1px #fff4}
 .inkHistory button svg{width:15px;filter:drop-shadow(0 1px 1px #000c)}
 .inkHistory button:hover{outline:1px solid white}
-@container(max-height:230px){.inkWheel .wheelCenter{font-size:11px}.wheelCenter small{display:none}.inkWheel text{font-size:14px}}
+
+.checkChip{background:repeating-conic-gradient(#dad7d3 0 25%,#f4f1eb 0 50%) 0/8px 8px!important}
+.libraryActions{display:flex;flex:none;gap:4px;align-items:center}
+.libraryActions input{flex:1;min-width:0;width:60px;height:25px;padding:2px 7px}
+.libraryActions button{font-size:12px;padding:3px 6px;height:25px;flex:none;background:#424447}
+.brushLibrary{flex:1;min-height:65px;overflow:auto;scrollbar-width:thin;background:#242526;border:1px solid #171819;border-radius:3px;overscroll-behavior:contain}
+#brushSettings .brushLibrary{margin:6px 0;height:clamp(125px,21vh,220px)}
+.brushLibrary .brushFolderTitle{font-size:12px;gap:7px;width:100%;padding:4px 8px;justify-content:start;border-radius:0;background:#333537;color:#e2e4e7;height:26px;text-align:left}
+.brushFolderTitle b{font-weight:500}.brushFolderTitle small{color:#b4b9bd;margin-left:auto}
+.brushFolderTitle i{width:13px;height:9px;border-radius:1px;background:#bdbec2;position:relative}
+.brushFolderTitle i:before{content:"";background:inherit;position:absolute;top:-2px;width:6px;height:3px;left:0;border-radius:1px}
+.brushTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(98px,100%),1fr));gap:4px;padding:5px}
+.brushTile{min-width:0;position:relative}
+.brushTiles .brushTile>button:first-child{display:flex;align-items:stretch;flex-direction:column;gap:2px;width:100%;height:54px;padding:3px;text-align:left;justify-content:start;border:1px solid transparent;background:#313235}
+.brushTile canvas{display:block;width:100%;height:26px;pointer-events:none;border-radius:1px}
+.brushTile span{font-size:11px;line-height:17px;overflow:hidden;text-overflow:ellipsis;padding:0 2px;white-space:nowrap}
+.brushTiles .brushTile>button:first-child:hover{background:#45494d}
+.brushTiles .brushTile>button.on:first-child{border-color:#7daee4;background:#3b526a;box-shadow:none;color:white}
+.brushTiles .tipEdit{position:absolute;bottom:1px;right:2px;padding:0 4px;height:19px;background:#36373a}
+.brushTile:has(.tipEdit) span{padding-right:20px}
+.tipDesigner{display:flex;align-items:center;gap:16px;margin:10px 0 6px}
+.tipDesigner canvas{height:160px;width:160px;touch-action:none;cursor:crosshair;flex:none;background-color:#f4f1e8;background-image:linear-gradient(#17191f1c 1px,transparent 1px),linear-gradient(90deg,#17191f1c 1px,transparent 1px);background-size:20px 20px}
+.tipPreview{display:block;width:100%;border-radius:3px;margin:9px 0 5px}
+@container(max-height:235px){#inkPanel .brushTiles{gap:3px;padding:3px}#inkPanel .brushTile>button:first-child{height:45px}#inkPanel .brushTile canvas{height:19px}#inkPanel .brushFolderTitle{height:22px}}
+.boundaryPreview{display:block;width:100%;max-height:60px;border-radius:3px;margin:10px 0}
+#regions .addrow{gap:1px;padding-inline:3px}
+#regions .addrow button{padding:3px;flex-shrink:1}
+#regions .addrow #boundaryOptions{color:#bad8fc}

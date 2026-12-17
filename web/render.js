@@ -25,6 +25,18 @@ function fitLegend(n,sw,w,h){
  }
  return best
 }
+// Editor only. A world map without an owner has land geometry, never transparent pixels.
+let vacantTile;
+function vacantFill(c,t){
+ if(!vacantTile){
+  vacantTile=document.createElement('canvas');vacantTile.width=vacantTile.height=16;
+  const q=vacantTile.getContext('2d');
+  q.fillStyle='#f4f2ed';q.fillRect(0,0,16,16);q.fillStyle='#d8d6d1';
+  q.fillRect(0,0,8,8);q.fillRect(8,8,8,8)
+ }
+ const pattern=c.createPattern(vacantTile,'repeat');
+ pattern.setTransform(new DOMMatrix().scale(1/t));return pattern
+}
 function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,metrics=null){
  const clipIds=new Map();let out=[],defs=[],serial=0,t=v.s,ratio=1/t;
  const dx=w/2-v.x*t,dy=h/2-v.y*t,box=[-dx/t,-dy/t,(w-dx)/t,(h-dy)/t];
@@ -68,6 +80,9 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
  function font(z,low=10,high=23){return clamp(z*t,low,high)*ratio}
  const base=doc.rings,inside=reg(scope),rs=currentRegions(),primary=inside?inside.rings:base;
  const size=doc.km,fill=inside?inside.color:doc.land;
+ const borderStyle=boundaryStyle();
+ const shared=rs.length>=2&&layerBy('region')?.visible&&borderStyle.kind!=='隐藏'?boundaryPaths(rs,scope):[];
+ const bordersHere=shared.filter(path=>overlaps(bounds(path),box));
  if(svg)out.push('<rect width="100%" height="100%" fill="'+doc.sea+'"/><g transform="translate('+dx+' '+dy+') scale('+t+')">');
  else{c.save();c.fillStyle=doc.sea;c.fillRect(0,0,w,h);c.translate(dx,dy);c.scale(t,t);c.lineCap=c.lineJoin='round'}
  let list=doc.layers.slice().reverse().filter(l=>l.visible);
@@ -159,9 +174,23 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
     if(im.naturalWidth)c.drawImage(im,x,y,r,b)
    }
   }
-  if(k==='land')shape(primary,fill,'#6893a2',clamp(t*.85,.85,2.6)*ratio);
+  if(k==='land'){
+   const checks=!svg&&!hideUI&&!inside&&layers.has('region');
+   shape(primary,checks?vacantFill(c,t):fill,'#6893a2',clamp(t*.85,.85,2.6)*ratio);
+   // Keep the underlying land colour under hidden and translucent districts.
+   if(checks)for(const r of child(''))if(r.hide||layers.get('region').opacity<1)shape(r.rings,fill,null,0)
+  }
   if(k==='region'){
-   for(let r of rs)shape(r.rings,themeColor(r,r.color),'#445269',clamp(t*.5,.62,2.1)*ratio);
+   for(let r of rs)shape(r.rings,themeColor(r,r.color),null,0);
+   if(bordersHere.length){
+    const {kind,color,width}=borderStyle;
+    if(svg)out.push('<g data-boundary-level="'+boundaryDepth()+'" data-boundary-kind="'+kind+'">');
+    for(const path of bordersHere){
+     const d=memo(path,'shared',()=> 'M'+path.join(' '));
+     line(d,null,color,width*ratio,borderDash(kind,ratio),path,'boundary')
+    }
+    if(svg)out.push('</g>')
+   }
   }
   if(k==='elevation'&&doc.dem){
    const d=doc.dem,a=terrainSurface(d,doc.km),w=d.cell*d.nx,h=d.cell*d.ny;
@@ -171,12 +200,12 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
    if(inside)end()
   }
   if(k==='pattern')for(let f of of(k)){
-   const wet=f.style==='湿地',col=f.color||biomes[f.style]||'#a66830';
+   const tip=annotation(f.brushId),wet=f.style==='湿地',col=f.color||surfaceColor(surfaceKey(f)),mark=tip?surfacePath(tip):surfaceMarks[f.style]||'h.11';
    const box=bounds(f.rings),step=Math.max((f.spacing||(['湿地','旱区'].includes(f.style)?wet?4:3:6)), Math.sqrt((box[2]-box[0])*(box[3]-box[1])/11000));
    const d=memo(f,'texture',()=>{
     let data='',row=0;for(let y=box[1];y<box[3];y+=step*.84){
      for(let x=box[0]+(row%2)*step*.5;x<box[2];x+=step){
-      data+='M'+round(x)+' '+round(y)+(surfaceMarks[f.style]||'h.11')
+      data+='M'+round(x)+' '+round(y)+mark
      }row++
     }return data
    });
@@ -193,7 +222,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
     const wid=Math.max((k==='border'?.78:.62)*ratio,r.width||.7),col=themeColor(r,r.color||(k==='border'?'#614759':'#2e85ae'));
     if(!hideUI&&gesture?.k==='width'&&gesture.h.o===r)continue;
     if(k==='river'&&!r.canal&&!r.path&&r.pts.length>1&&(r.radii||legacyFlow(r)))drawRiver(c,r,t,col,svg,out);
-    else if(r.band&&!r.canal)shape(r.band,col,null,0);else line(lineD(r),null,col,wid,r.canal?[wid*2,wid]:k==='border'&&r.role==='国界'?[5*wid,1.4*wid,wid,1.4*wid]:[],r);
+    else if(r.band&&!r.canal)shape(r.band,col,null,0);else line(lineD(r),null,col,wid,r.canal?[wid*2,wid]:k==='border'?borderDash(r.role,wid/1.6):[],r);
     if(k==='river'&&doc.arrows&&!r.canal&&r.pts?.length>1){
      let len=0;const ps=r.pts,sz=clamp(Math.max(wid*2,4*ratio),2*ratio,8*ratio);
      for(let j=1;j<ps.length;j++){
@@ -205,7 +234,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
       line('M'+pt(x+u,y+v)+'L'+pt(x-u*.72+v*.7,y-v*.72-u*.7)+' '+pt(x-u*.72-v*.7,y-v*.72+u*.7)+'Z','#075a7a',null);len=-85*ratio
      }
     }
-    if(!r.path&&k==='border'&&r.role&&r.role!=='国界'){
+    if(!r.path&&k==='border'&&['停火线','长城'].includes(r.role)){
      let step=wid*6,len=0,ps=r.pts;
      for(let i=1;i<ps.length;i++){const a=ps[i-1],b=ps[i],d=distance(a,b);if(!d)continue;
       while(len<d){const x=a[0]+len/d*(b[0]-a[0]),y=a[1]+len/d*(b[1]-a[1]),z=wid*1.4;
@@ -299,8 +328,11 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
   }
   for(let l of list)if(l.kind&&l.id!==topic?.layer&&of(l.id).length&&l.legend!==false){arr.push([l.kind==='polygon'?'color':l.kind==='line'?'vline':'vpoint',l.color,l.name,l])}
   if(layers.has('marker'))for(let f of signs.values())arr.push(['mark',f.icon,symbolFor(f.icon)?.name,f.color]);
-  if(layers.has('border'))for(let [s,val]of new Map(of('border').filter(f=>!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary)))).map(f=>[f.role,f.color])))arr.push(['border',val,s]);
-  if(layers.has('pattern'))for(let style of new Set(of('pattern').filter(f=>overlaps(bounds(f.rings),box)&&(!inside||overlaps(bounds(f.rings),bounds(primary)))).map(f=>f.style)))arr.push(['pattern',biomes[style]||'#a66830',style]);
+  if(bordersHere.length)arr.push(['autoBorder',borderStyle.color,borderStyle.kind,borderStyle]);
+  if(layers.has('border'))for(let [s,val]of new Map(of('border').filter(f=>!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary)))).map(f=>[f.role,f.color])))if(!bordersHere.length||s!==borderStyle.kind)arr.push(['border',val,s]);
+  if(layers.has('pattern'))for(const key of new Set(of('pattern').filter(f=>overlaps(bounds(f.rings),box)&&(!inside||overlaps(bounds(f.rings),bounds(primary)))).map(surfaceKey))){
+   arr.push(['pattern',surfaceColor(key),surfaceName(key),annotation(key)])
+  }
   if(layers.has('ridge')&&of('ridge').length)arr.push(['m','#725e50','山脉']);
   if((layers.has('river')&&of('river').length)||(layers.has('lake')&&of('lake').length))arr.push(['r','#2684ac','河流与湖泊']);
   if(doc.swatches&&layers.has('region'))for(let r of rs)arr.push(['color',themeColor(r,r.color),r.name]);
@@ -332,9 +364,11 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
    if(kind==='mark')mark(a+7,b,col,5.6,style||'#214452');
    if(kind==='color')line('M'+a+' '+(b-5)+'h16v10h-16Z',col,'#546e79',.65);
    if(kind==='m')line('M'+a+' '+(b+3)+'l6 -8 4 5 3 -4 4 7m-11 -8l1 6',null,col,1.3);
-   if(kind==='pattern')line('M'+a+' '+b+(n==='湿地'?'h16m-8 0v-5m0 5l-4 -3m4 3l4 -3':n==='旱区'?'h.1m6 0h.1m6 0h.1m-8 -4h.1m6 0h.1':'m2 1'+(surfaceMarks[n]||'h1')+'M'+(a+10)+' '+(b+1)+(surfaceMarks[n]||'h1')),null,col,1.6);
+   if(kind==='pattern'&&style)line('M'+(a+4)+' '+b+surfacePath(style)+'M'+(a+12)+' '+b+surfacePath(style),null,col,1.45);
+   else if(kind==='pattern')line('M'+a+' '+b+(n==='湿地'?'h16m-8 0v-5m0 5l-4 -3m4 3l4 -3':n==='旱区'?'h.1m6 0h.1m6 0h.1m-8 -4h.1m6 0h.1':'m2 1'+(surfaceMarks[n]||'h1')+'M'+(a+10)+' '+(b+1)+(surfaceMarks[n]||'h1')),null,col,1.6);
    if(kind==='r')line('M'+a+' '+b+'q4 -5 8 0t9 0',null,col,2);
-   if(kind==='border')line('M'+a+' '+b+'h18'+(n==='停火线'?'m-13 -3l6 6m0 -6l-6 6':n==='长城'?'m-14 0v-4h4v4':''),null,col,1.35,n==='国界'?[6,2,2,2]:[]);
+   if(kind==='autoBorder'||kind==='border'&&Object.hasOwn(boundaryKinds,n))line('M'+a+' '+b+'h18',null,col,Math.min(2.7,style?.width||1.45),borderDash(n,.55));
+   else if(kind==='border')line('M'+a+' '+b+'h18'+(n==='停火线'?'m-13 -3l6 6m0 -6l-6 6':n==='长城'?'m-14 0v-4h4v4':''),null,col,1.35,n==='国界'?[6,2,2,2]:[]);
    text(a+(kind==='note'?0:27),b,(n||'').slice(0,30),Math.min(11,(sw-30)/Math.max(1,Array.from(n||'').reduce((v,c)=>v+(/^[ -~]$/.test(c)?.56:1),0))),'#273947',500,0,'start',null)
   }
   if(svg)out.push('</g></g>');end()

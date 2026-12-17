@@ -1,4 +1,4 @@
-# Atlas Workshop 绘图室 0.6.0 · 开发中
+# Atlas Workshop 绘图室 0.6.1 · 开发中
 
 本仓库提供源码、测试和开发文档。界面、工程格式与绘制行为仍可能调整。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
@@ -6,11 +6,13 @@
 
 这是一款面向虚构世界与本地平面地图的离线矢量编辑器。可绘制海岸、地貌和政区，管理空间数据，推演水文与交通，比较不同年代并制作多图框版面。支持 v1、v2 与 v3 工程，保存统一采用 v3。较旧的程序可能无法读取新增符号，请另存副本后再编辑。
 
-## 0.6.0 笔刷与政区图层
+## 0.6.1 笔刷与政区图层
 
-- 「手绘」工作区采用单列工具、属性色环和最近八种画笔。政区与图层常驻右下角。
+- 「手绘」工作区和 F5 设置使用可搜索的分组笔刷列表。点击「＋ 标注」自绘纹理笔尖、调整颜色和疏密。自定义标注随工程保存。
+- 新陆地默认无政治归属，编辑时显示棋盘格。Alt 吸取政区后可以填入无主地。已有边界用 G 调整。
 - B 恢复笔刷，E 擦除。快捷键轻按切换，长按临时使用。F5 调出笔刷设置，选择画法、调整笔压或保存本机预设。
 - 按住 Alt 查看当地属性，单击吸取。地理笔刷可以取到道路，标注笔刷可以取到同一位置的针叶林。
+- 政区面板的「交界」可以设置每一级的类型、颜色和线宽，也可单独调整某个父区的下级样式。只有实际接壤的同级政区生成公共边。
 - 同级政区、湖面、地表与用地各自处理覆盖。政区树可折叠、隐藏、锁定及排序。旧工程可在「政区 → 整理」中主动消除已有重叠，可撤销。
 
 ## 0.5.1 输入修复
@@ -70,6 +72,8 @@ dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 
 部署时请保留完整的 dist/app 目录。直接启动其中的 AtlasWorkshop.exe，或把 `.atlas` 拖到 exe 上。可在 exe 同目录新建 UTF-8 编码的 `startup.txt`，第一行填写同目录内一个工程的文件名，用作默认启动工程。桌面版优先把本机缓存放到安装目录下的 `.atlas-local`。只读安装目录会回退到用户应用数据目录。分享前只复制工程或重新构建软件，避免携带缓存。
 
+打开工程时可加 `--paint` 直接进入手绘工作区。使用框架依赖方式构建时可用 `dotnet AtlasWorkshop.dll --paint "map.atlas"` 启动。
+
 使用 `AtlasWorkshop.exe --verify` 可自检实际 WebView2 窗口，并在应用目录生成 check.log 和 check.png。开发测试需 Node.js、Playwright 和 Edge，在仓库根目录运行以下命令。
 
 ```powershell
@@ -78,6 +82,8 @@ node tests/desktop.cjs
 node tests/pen-input.cjs
 node tests/drawing.cjs
 node tests/brushes.cjs
+node tests/library.cjs
+node tests/boundaries.cjs
 node tests/workflow.cjs
 node tests/spatial.cjs
 node tests/workspace.cjs

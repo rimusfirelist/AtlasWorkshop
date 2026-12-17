@@ -33,9 +33,9 @@ function chooseTool(k,preset=''){
  $('operation').replaceChildren();
  if(k==='region')for(let s of ['划入','划出'])$('operation').add(new Option(s));
  if(k==='edge')for(let s of ['增加陆地','填入海洋','勾画湖岸','划入政区','划出政区','湿地','旱区'])$('operation').add(new Option(s));
- if(k==='border'){for(let s of ['国界','停火线','长城'])$('operation').add(new Option(s));$('operation').value=ink.style}
+ if(k==='border'){for(let [v,s] of Object.entries(manualChoices()))$('operation').add(new Option(s,v));$('operation').value=ink.style}
  hud.style.cursor=k==='pan'?'grab':k==='select'?'default':'crosshair';
- if(['river','lake','ridge','border','label','marker','legend','land','cut','dry','eraser','warp','edge','region','biome','point','line','polygon'].includes(k)){selected=['region','land','edge'].includes(k)?regionId:''}
+ if(['river','lake','ridge','border','label','marker','legend','land','cut','dry','eraser','warp','edge','region','biome','point','line','polygon'].includes(k)){selected=['region','edge'].includes(k)?regionId:''}
  if(k==='elevate'||k==='pour'){selected='';revealPane('reliefPanel')}
  if(k==='marker'&&groupFor('inkPanel')?.active!=='inkPanel')revealPane('inspector');
  if(k==='legend'){tab='layers';layer='legend';revealPane('inspector')}
@@ -116,6 +116,7 @@ function properties(){
   if(l.kind)return layerProperties(p,l);
   if(layer==='elevation')button(p,'高程与水文…',()=>revealPane('reliefPanel'));
   if(layer==='legend')legendPanel(p);
+  if(layer==='region')button(p,'政区交界…',()=>boundaryDialog());
   if(layer==='label')field(p,'自动避让',doc.declutter!==false,'checkbox',v=>change({declutter:v},'切换标注避让'));
   if(layer==='river'){
    field(p,'流向箭头',doc.arrows,'checkbox',v=>change({arrows:v},'切换河流方向'));
@@ -146,17 +147,18 @@ function properties(){
    else note(p,'尚无范围。用政区笔刷或沿边描绘添加范围。');
    const row=el('div','row');p.append(row);button(row,'绘制区界',()=>{edgeMode(3)});button(row,'单独查看',()=>enter(o.id));
    if(o.rings.length&&!child(o.id).length)button(p,'沿线划成两个下级  X',()=>chooseTool('split'));
+   button(p,'下级交界…',()=>boundaryDialog(boundaryDepth(o.id),o.id));
    prop('级别','kind');prop('治所','seat');button(p,'更改上级…',()=>moveDistrict(o));
   }
   if(o.type==='pattern'){
-   prop('纹理','style','select','湿地',biomeNames);
+   field(p,'纹理',surfaceKey(o),'select',v=>swap(o,surfacePatch(v)),surfaceOptions());
    prop('纹理间距','spacing','number',5,{min:.5,max:200,step:.5})
   }
   if(o.type==='marker'){prop('图形','icon','select','city',iconNames());if(tool==='marker')symbolPanel(p)}
   if(!o.type||['marker','label'].includes(o.type)){prop('字号','size','number',o.type?10:13,{min:.1,max:800,step:.5});if(o.type!=='marker')prop('旋转角','angle','number',0,{min:-180,max:180})}
   if(o.type==='ridge'){prop('山宽','r','number',8,{min:.1,max:800,step:.5});ridgeParams(p,o,(k,v)=>swap(o,{[k]:v}))}
   if(o.type==='river')prop('人工水道','canal','checkbox',false);
-  if(o.type==='border'&&!o.path)prop('线型','role','select','国界',{'国界':'国界','长城':'长城','停火线':'停火线'});
+  if(o.type==='border'&&!o.path)prop('线型','role','select','国界',manualBorders);
   if(o.type==='border')field(p,'线宽',round(o.width||1),'number',v=>{
    if(o.radii){const k=v/o.width;swap(o,rebuildLine(o,o.pts,o.radii.map(x=>x*k)))}else swap(o,{width:v})
   },{min:.001,max:800,step:.01});
@@ -168,6 +170,7 @@ function properties(){
  if(Object.hasOwn(vectorKinds,tool)){
   let l=chooseVector(tool);if(l)return layerProperties(p,l);note(p,doc.layers.some(l=>matchesTool(l,tool))?'目标图层已隐藏或锁定，请先显示并解锁。':'完成第一笔时自动新建'+(presets[drawPreset]?.[0]||vectorKinds[tool])+'图层。');button(p,'新建图层…',()=>newLayerDialog(drawPreset||tool));return
  }
+ if(tool==='land'){note(p,'新陆地默认无政治归属，编辑时显示棋盘格。Alt 单击政区吸取归属。绘制只补空地，改隶请用 G。');return}
  if(tool==='biome'){note(p,'新群系替换旧群系。Alt 取样，E 擦除当前群系。');return}
  if(tool==='ridge'){ridgeParams(p,ink,(k,v)=>{ink[k]=v;localOptions()});note(p,'Alt 取样，E 擦山。压感控制峰高和山带宽度。')}
  else if(['marker','label'].includes(tool)){

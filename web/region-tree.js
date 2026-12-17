@@ -71,6 +71,7 @@ function bootRegionTree(){
  glyphs.unlock='M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0M12 14V17';
  glyphs.lock='M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0V10M12 14V17';
  const bar=$('regions').querySelector('.addrow');
+ const borders=button(bar,'交界',()=>boundaryDialog());borders.id='boundaryOptions';borders.title='逐级设置国界、省界等公共边的线型、线宽和颜色';
  button(bar,'整理',normalizeAreas).title='检查并整理当前年代的同类面重叠';
  button(bar,'折叠',()=>{foldedRegions=foldedRegions.size?new Set():new Set(doc.regions.map(r=>r.id));refresh()}).title='折叠或展开全部政区'
 }

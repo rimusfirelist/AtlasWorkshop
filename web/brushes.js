@@ -11,9 +11,9 @@ const freeVector=(k=tool)=>['line','polygon'].includes(k)&&penModes[k]==='free';
 tools.eraser=['橡皮','E',tools.cut[2],'按所选范围擦除'];
 tools.cut=['海洋','','M2 8Q5 5 9 8T16 8Q19 5 22 8M2 15Q5 12 9 15T16 15Q19 12 22 15','将陆地改为海洋'];
 brushSize.eraser=26;
-let heldTool=null,brushFamily,lastBrush,eraseTarget,eraseLayer,recentInks=[];
+let landOwner='',heldTool=null,brushFamily,lastBrush,eraseTarget,eraseLayer,recentInks=[];
 function resetBrushSession(){
- clearTimeout(heldTool?.timer);heldTool=null;recentInks=[];
+ clearTimeout(heldTool?.timer);heldTool=null;recentInks=[];landOwner='';biome='针叶林';if(paneNodes.inkPanel)clearLibrary();
  vertices=[];undoPoints=[];gesture=null;oneShot=null;activeVector='';
  brushFamily='geo';lastBrush={geo:{k:'land'},mark:{k:'biome'}};eraseTarget='land';eraseLayer='';
  for(const k of areaTools)tips[k]='free'
@@ -36,6 +36,16 @@ function useBrush(which=brushFamily){
  const ok=chooseTool(b.k,b.preset);
  if(ok&&b.k==='edge'&&b.op>=0){$('operation').selectedIndex=b.op;localOptions()}
  return ok
+}
+function landDistrict(){
+ const r=reg(landOwner);
+ return r&&r.parent===scope?r:null
+}
+function ownerOptions(){
+ return {'':scope?'仅属上级 · 未细分':'无政治归属',...Object.fromEntries(currentRegions().map(r=>[r.id,r.name]))}
+}
+function setLandOwner(v){
+ landOwner=v;if(vertices.length)notePath();localOptions();overlay()
 }
 function suggestedErase(){
  const b=activeBrush();
@@ -60,10 +70,11 @@ function setEraseTarget(x){
 }
 function brushTargetLabel(){
  const b=activeBrush(),erase=tool==='eraser',k=erase?eraseTarget:b.k;
- if(k==='biome')return biome;
+ if(k==='land'&&!erase)return landDistrict()?.name||(scope?'陆地 · 未细分':'陆地 · 无归属');
+ if(k==='biome')return surfaceName(biome);
  if(k==='region')return reg(regionId)?.name||'政区';
  if(k==='marker')return iconNames()[ink.icon]||symbolFor(ink.icon)?.name||'符号';
- if(k==='border')return ink.style;
+ if(k==='border')return borderRole();
  if(erase)return k==='vector'?layerBy(eraseLayer)?.name||'矢量图层':eraseKinds[k];
  return layerBy(b.layer)?.name||brushLabels[k]||presets[b.preset]?.[0]||vectorKinds[k]
 }
@@ -81,8 +92,8 @@ function eraseShape(mask,target){
   if(target==='lake')return coverageOf(f,layers)==='water';
   if(target==='cover')return coverageOf(f,layers)==='cover';
   if(target==='vector')return f.type==='vector'&&f.layerId===(tool==='eraser'?eraseLayer:activeBrush().layer);
-  if(target==='biome')return f.type==='pattern'&&f.style===biome;
-  if(target==='border')return f.type==='border'&&(f.role||'国界')===ink.style;
+  if(target==='biome')return f.type==='pattern'&&surfaceKey(f)===biome;
+  if(target==='border')return f.type==='border'&&(f.role||'国界')===borderRole();
   if(target==='marker')return f.type==='marker'&&f.icon===ink.icon;
   return f.type===target
  };
@@ -144,13 +155,16 @@ function sampleBrush(p,preview=false){
  if(mark&&!hit)return message('这里没有可取的标注或群系');
  const k=region?'region':hit?.k||(contains(doc.rings,p)?'land':'cut');
  const f=hit?.f,l=hit?.l;
+ const owner=k==='land'&&!erase?district():null;
  if(preview){
-  const name=region?.name||(f?.type==='vector'?l.name:k==='biome'?f.style:k==='marker'?symbolFor(f.icon)?.name:k==='border'?f.role:null);
+  if(k==='land'&&!erase)return '陆地 · '+(owner?.name||(scope?'未细分':'无政治归属'));
+  const name=region?.name||(f?.type==='vector'?l.name:k==='biome'?surfaceName(surfaceKey(f)):k==='marker'?symbolFor(f.icon)?.name:k==='border'?f.role:null);
   return (erase?'擦除目标':mark?'标注':'地理')+' · '+(name||brushLabels[k])+(l?.locked?'（已锁定）':'')
  }
+ if(k==='land'&&!erase)landOwner=owner?.id||'';
  if(k==='biome'){
-  if(!Object.hasOwn(biomes,f.style))return toast('无法取样该纹理');
-  biome=f.style
+  if(!surfaceKnown(surfaceKey(f)))return toast('无法取样该纹理');
+  biome=surfaceKey(f);if(annotation(biome))brushSize.biome=annotation(biome).diam
  }else if(k==='region')regionId=region.id;
  else if(k==='marker'||k==='label'){
   if(k==='marker'){ink.icon=f.icon;ink.stamp=true}
@@ -182,13 +196,13 @@ function sampleBrush(p,preview=false){
 
 // Keep the exact previous brush (including its layer and editable control points) across a spring-loaded key.
 function toolState(){
- return {tool,drawPreset,activeVector,brushFamily,lastBrush:{...lastBrush},eraseTarget,eraseLayer,
+ return {tool,landOwner,drawPreset,activeVector,brushFamily,lastBrush:{...lastBrush},eraseTarget,eraseLayer,
   selected,selection:[...selection],selectedNode,layer,regionId,op:$('operation').selectedIndex,
   vertices,undoPoints,measureFixed,oneShot,ink:{...ink},biome,river:{...riverInk},edge:smoothEdge}
 }
 function restoreTool(s){
  vertices=[];undoPoints=[];oneShot=null;
- regionId=reg(s.regionId)?.id||scope;activeVector=s.activeVector;
+ regionId=reg(s.regionId)?.id||scope;landOwner=s.landOwner;activeVector=s.activeVector;
  ink=s.ink;biome=s.biome;smoothEdge=s.edge;Object.assign(riverInk,s.river);
  eraseTarget=s.eraseTarget;eraseLayer=s.eraseLayer;brushFamily=s.brushFamily;lastBrush=s.lastBrush;
  chooseTool(s.tool,s.drawPreset);
@@ -237,8 +251,8 @@ function eraserOptions(bar){
   if(!layers.some(l=>l.id===eraseLayer))eraseLayer='';
   dropdown(bar,{'':'选择目标图层',...Object.fromEntries(layers.map(l=>[l.id,l.name]))},eraseLayer,v=>{eraseLayer=v;setEraseTarget('vector')},'要擦除的图层')
  }
- if(eraseTarget==='biome')dropdown(bar,biomeNames,biome,v=>{biome=v;syncBrush()},'只擦当前群系');
- if(eraseTarget==='border')dropdown(bar,{'国界':'国界','停火线':'停火线','长城':'长城'},ink.style,v=>{ink.style=v;syncBrush()},'界线类型');
+ if(eraseTarget==='biome')dropdown(bar,surfaceOptions(),biome,v=>{biome=v;syncBrush()},'只擦当前群系');
+ if(eraseTarget==='border')dropdown(bar,manualChoices(),ink.style,v=>{ink.style=v;syncBrush()},'界线类型');
  if(eraseTarget==='marker')dropdown(bar,iconNames(),ink.icon,v=>{ink.icon=v;syncBrush()},'符号种类')
 }
 function tipOptions(k=tool){
@@ -256,6 +270,7 @@ function setTip(v){
 }
 function activeTip(){return tips[tool]||penModes[tool]||pathModes[tool]}
 function brushOptions(bar){
+ if(tool==='land')dropdown(bar,ownerOptions(),landDistrict()?.id||'',setLandOwner,'陆地归属');
  if(tool==='eraser'){
   if(eraseTarget==='relief')tips.eraser='free';
   eraserOptions(bar)
@@ -277,6 +292,7 @@ function syncBrush(){
  }
  $('brushTitle').textContent=(erase?'擦除 · ':'')+brushTargetLabel();
  $('brushChip').style.background=brushColour();
+ $('brushChip').classList.toggle('checkChip',activeBrush().k==='land'&&!landDistrict()&&!scope&&!erase);
  $('brushHead').classList.toggle('erasing',erase);
  const mode=activeTip();
  if(paint||erase)$('hint').textContent=(erase?'只擦 '+brushTargetLabel():paletteKinds[brushFamily]+' · '+brushTargetLabel())+'  ·  Alt 取样  ·  '+(mode==='fill'?'单击面内填充':penEnabled()?'拖动手柄 · Enter 完成':areaOutline()||byPoints()?'逐点落笔 · Enter 完成':'按住快捷键临时切换');
@@ -286,12 +302,13 @@ function syncBrush(){
 function brushColour(){
  const b=activeBrush(),k=b.k;
  if(tool==='eraser')return '#e09992';
- return ({land:doc.land,cut:doc.sea,river:riverInk.colour,lake:'#70b6df',region:reg(regionId)?.color,biome:biomes[biome],marker:ink.color,label:ink.color,ridge:'#957a61',border:'#a04862'})[k]||layerBy(b.layer)?.color||presets[b.preset]?.[2]?.color||'#adb7c9'
+ return ({land:landDistrict()?.color||reg(scope)?.color||doc.land,cut:doc.sea,river:riverInk.colour,lake:'#70b6df',region:reg(regionId)?.color,biome:surfaceColor(biome),marker:ink.color,label:ink.color,ridge:'#957a61',border:'#a04862'})[k]||layerBy(b.layer)?.color||presets[b.preset]?.[2]?.color||'#adb7c9'
 }
 function strokePreview(root){
  const canvas=el('canvas','strokePreview');canvas.width=600;canvas.height=108;root.append(canvas);
  const c=canvas.getContext('2d');c.scale(2,2);c.fillStyle='#202326';c.fillRect(0,0,300,54);
  c.strokeStyle=c.fillStyle=brushColour();c.lineCap='round';
+ if(tool==='biome'){surfacePreview(canvas,annotation(biome)||{style:biome,color:surfaceColor(biome)});return}
  if(tool==='ridge'){
   const r=clamp(brushSize.ridge/2,4,20);
   const paths=ridgeInk({r,pts:[[24,32],[89,24],[161,36],[225,23],[276,29]],high:ink.high,steep:ink.steep,side:ink.side,profile:ink.profile||ink.rise});
@@ -332,11 +349,7 @@ function paintSettings(){
  const preview=el('div');box.append(preview);strokePreview(preview);
  const refreshTip=()=>{preview.replaceChildren();strokePreview(preview)};
  if(tool!=='eraser'){
-  const palette=el('div','brushGrid');box.append(palette);
-  for(const k of brushFamily==='geo'?['land','cut','river','lake','ridge','region','road','rail','route','border','recoast','elevate','edge','line','polygon']:['biome','marker','label','pathText','point','forest','shrub','meadow','sand','rock','glacier']){
-   const b=button(palette,brushLabels[k]||presets[k][0],()=>choosePreset(k),(drawPreset||tool)===k?'on':'');b.prepend(svgIcon(k))
-  }
-  if(tool==='biome')field(box,'群系',biome,'select',v=>{biome=v;localOptions()},biomeNames);
+  mountLibrary(box,'settings');
   if(tool==='marker')button(box,'选择符号…',()=>{box.hidden=true;openSymbols()})
  }else{
   const targets=el('div','eraseChoices');box.append(targets);eraserOptions(targets)
@@ -351,10 +364,12 @@ function paintSettings(){
   field(box,'笔压',tablet.enabled,'checkbox',v=>{tablet.enabled=v;savePrefs();settings();refreshTip()});
   field(box,'最细比例',tablet.low,'range',v=>{tablet.low=v;savePrefs();refreshTip()},{min:.03,max:1,step:.01})
  }
+ if(tool==='land')field(box,'陆地归属',landDistrict()?.id||'','select',setLandOwner,ownerOptions());
  if(tool==='region'||tool==='eraser'&&eraseTarget==='region'){
   field(box,'目标政区',regionId,'select',v=>{if(v)highlight(reg(v));else{regionId=selected=scope;refresh()}},{'':'选择政区',...Object.fromEntries(currentRegions().map(o=>[o.id,o.name]))})
  }
- if(tool==='border')field(box,'界线类型',ink.style,'select',v=>{ink.style=v;$('operation').value=v;syncBrush()},{国界:'国界',停火线:'停火线',长城:'长城'});
+ if(['land','region','border'].includes(tool))button(box,'第 '+boundaryDepth()+' 级交界 · '+boundaryStyle().kind+'…',()=>{box.hidden=true;boundaryDialog()});
+ if(tool==='border')field(box,'界线类型',ink.style,'select',v=>{ink.style=v;$('operation').value=v;syncBrush()},manualChoices());
  if(tool==='edge')field(box,'勾边范围',$('operation').selectedIndex,'select',v=>{$('operation').selectedIndex=+v;localOptions()},Array.from($('operation').options,o=>o.text));
  if(tool==='elevate')terrainControls(box);
  if(tool==='marker'||tool==='label'){
@@ -367,7 +382,7 @@ function paintSettings(){
   field(box,'河宽模式',riverInk.profile,'select',v=>{riverInk.profile=v;if(v==='pressure')pathModes.river='free';localOptions()},riverModes);
   if(riverInk.profile==='flow')field(box,'源头宽度 %',riverInk.head,'number',v=>{riverInk.head=v;localOptions()},{min:1,max:100})
  }
- note(box,tool==='eraser'?'按范围擦除，锁定或隐藏的对象会保留。松开长按的 E 可回到原笔刷。':brushFamily==='geo'?'陆地与海洋互换。同级政区自动改隶。交通线、河流与山脉可穿越面。':'群系互相覆盖并避开湖面。符号、文字和矢量点保留为独立对象。');
+ note(box,tool==='eraser'?'按范围擦除，锁定或隐藏的对象会保留。松开长按的 E 可回到原笔刷。':brushFamily==='geo'?'陆地默认无归属，Alt 可吸取政区。带归属的陆地只填空地。改画已有国界请用政区笔刷。':'群系互相覆盖并避开湖面。符号、文字和矢量点保留为独立对象。');
  button(box,'全部画法与符号…',()=>{box.hidden=true;openShelf(brushFamily==='geo'?'hydro':'signs')});
  box.scrollTop=scroll
 }
@@ -438,7 +453,10 @@ function recallBrush(a){
  const k=a.k;
  if(k!=='eraser'&&!isBrush(k)||a.preset&&presets[a.preset]?.[1]!==k)return toast('该笔刷预设不可用');
  if((k==='marker'||k==='eraser'&&a.eraseTarget==='marker')&&!symbolFor(a.ink.icon))return toast('请先在此地图导入对应符号');
- if(k==='biome'||k==='eraser'&&a.eraseTarget==='biome')biome=a.biome;
+ if(k==='biome'||k==='eraser'&&a.eraseTarget==='biome'){
+  if(!surfaceKnown(a.biome))return toast('请在包含该标注笔刷的工程中使用');
+  biome=a.biome
+ }
  if(k==='river')Object.assign(riverInk,a.river);
  if(k==='elevate')Object.assign(terrainUI,a.terrain);
  const keys=k==='ridge'?['high','steep','side','profile','rise']:k==='marker'||k==='eraser'&&a.eraseTarget==='marker'?['icon','stamp','color','size']:k==='label'?['color','size']:k==='river'?['snap']:['style'];
@@ -484,20 +502,17 @@ function presetControls(box){
  select.disabled=!list.length
 }
 
-// A categorical wheel for map attributes. The recent row is scoped to the open map.
-const inkWheels={
- geo:[['land','陆地','#eee2c6'],['ridge','山脉','#d6926b'],['road','道路','#f4c66c'],['rail','铁路','#b9b2a8'],['border','界线','#da9197'],['region','政区','#bb9fdb'],['route','航路','#829fe3'],['cut','海洋','#90cae9'],['river','河流','#65a6d9'],['lake','湖泊','#71cece']],
- mark:[...Object.keys(biomes).map(k=>[k,k,biomes[k]]),['marker','符号','#d48580'],['label','文字','#b8a1d4'],['point','地点','#e6b179']]
-};
+// Recent strokes are local to the current map.
 function recordInk(title){
  if(title==='新建政区'||title==='修改属性'&&tool!=='biome')return;
  if(!/^(添加陆地|切去陆地|回填湖面|划入政区|新建|修改属性|雕刻|重画海岸)/.test(title))return;
  const a=brushRecord(brushTargetLabel()),key=[tool,drawPreset,a.name,a.diam,a.mode,brushColour()].join('/');
- recentInks=[{a,key,color:brushColour(),target:activeVector,district:regionId},...recentInks.filter(o=>o.key!==key)].slice(0,8)
+ recentInks=[{a,key,color:brushColour(),target:activeVector,district:tool==='land'?landDistrict()?.id:regionId},...recentInks.filter(o=>o.key!==key)].slice(0,8)
 }
 function fromHistory(item){
  if(gesture||vertices.length)return toast('请先完成当前路径');
  const {a,target,district}=item;
+ if(a.k==='land')landOwner=reg(district)?.parent===scope?district:'';
  if(a.k==='region'&&district){
   const r=reg(district);
   if(!r||r.parent!==scope||protectedRegion(r))return toast('该政区不在当前可编辑层级');
@@ -509,34 +524,7 @@ function fromHistory(item){
  }
  recallBrush(a)
 }
-panelBuilders.inkPanel=p=>{
- const tabs=el('div','brushTabs');p.append(tabs);
- for(const [k,name] of Object.entries(paletteKinds))button(tabs,name,()=>useBrush(k),k===brushFamily&&tool!=='eraser'?'on':'');
- const wheel=el('div','inkWheel');p.append(wheel);
- const current=activeBrush(),value=tool==='eraser'?'':current.k==='biome'?biome:current.preset||current.k;
- const center=button(wheel,'',toggleBrushSettings,'wheelCenter');
- const chip=el('i');chip.style.background=brushColour();center.append(chip,el('strong','',brushTargetLabel()),el('small','','设置 · F5'));
- center.title='调整画法、笔径和笔压 · F5';
- const nameSpace='http://www.w3.org/2000/svg',svg=document.createElementNS(nameSpace,'svg');
- svg.setAttribute('viewBox','0 0 240 240');wheel.append(svg);
- const point=(r,a)=>[120+r*Math.cos(a),120+r*Math.sin(a)];
- const keys=inkWheels[brushFamily],step=2*Math.PI/keys.length;
- keys.forEach(([k,name,col],i)=>{
-  const a=i*step-Math.PI/2,b=a-step*.485,c=a+step*.485;
-  const g=document.createElementNS(nameSpace,'g'),segment=document.createElementNS(nameSpace,'path'),label=document.createElementNS(nameSpace,'text');
-  segment.setAttribute('d','M'+point(116,b)+' A116 116 0 0 1 '+point(116,c)+' L'+point(67,c)+' A67 67 0 0 0 '+point(67,b)+'Z');
-  segment.setAttribute('fill',k==='land'?doc.land:k==='cut'?doc.sea:col);
-  g.setAttribute('role','button');g.setAttribute('aria-label',name);g.setAttribute('aria-pressed',String(value===k));g.setAttribute('tabindex','0');
-  const [x,y]=point(91,a);label.setAttribute('x',x);label.setAttribute('y',y+4);label.textContent=name;
-  const color=segment.getAttribute('fill').slice(1);
-  if([0,2,4].reduce((v,j)=>v+parseInt(color.slice(j,j+2),16)*[.299,.587,.114][j/2],0)<137)label.setAttribute('fill','white');
-  const pick=()=>{
-   if(Object.hasOwn(biomes,k)){if(chooseTool('biome')){biome=k;localOptions()}}
-   else choosePreset(k)
-  };
-  g.onclick=pick;g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();pick()}};
-  g.append(segment,label);svg.append(g)
- });
+function appendRecent(p){
  const history=el('div','inkHistory');p.append(history);
  history.append(el('small','','最近'));
  for(const item of recentInks){

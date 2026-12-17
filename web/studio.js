@@ -19,7 +19,7 @@ const tools={
  dry:['擦除水系','D','M13 3Q4 13 8 18T18 12M2 21L22 3','擦去湖面或河段，河道会在断口分段'],
  ridge:['绘制山脉','M','M1 19L10 4L16 14L19 9L23 19ZM7 9L11 11L13 9M10 11L7 17','拖动生成山脊纹理 · 点放独峰 · Alt 取样 · E 擦山'],
  region:['政区画笔','G','M4 6L11 3L17 6L21 4V17L15 21L9 18L3 20ZM11 3L9 18M17 6L15 21','先选政区 · 父区内绘制 · 同级重叠区自动改隶'],
- border:['边界线','N','M2 6H6L9 9M12 12L15 15H18M21 15H22','绘制独立界线，可选普通、停火线或城墙'],
+ border:['边界线','N','M2 6H6L9 9M12 12L15 15H18M21 15H22','独立界线默认读取当前层级，可改为停火线或长城'],
  marker:['放置符号','S','M12 22Q4 13 4 9A8 8 0 0 1 20 9Q20 13 12 22ZM9 9a3 3 0 1 0 6 0a3 3 0 1 0-6 0','单击地图定位 · 图例随符号更新'],
  label:['文字标注','T','M4 7V4H20V7M12 4V20M7 20H17','单击定位 · 在属性面板修改文字'],
  point:['矢量点','1','M4 5H9V10H4ZM15 14H20V19H15ZM5 18H8M6.5 16.5V19.5M16 6H20M18 4V8','单击落点 · 图层样式、名称和数据字段可编辑'],
@@ -40,7 +40,7 @@ let doc=blank(),selected='',regionId='',scope='',tab='regions',tool='select',lay
 let view={x:0,y:0,s:1},W=100,H=100,dpr=1,gesture=null,vertices=[],cursor=null,space=false;
 let past=[],future=[],nextSave=0,toastId=0,redraw=0;
 let tablet={driver:'auto',enabled:true,low:.2,gamma:1,stabilize:.32},winPressure=0,winStamp=0,penStatus='等待笔输入';
-let ink={icon:'city',color:'#234258',size:14,width:1.2,steep:.62,high:.72,side:0,style:'国界',snap:true,rise:'middle'};
+let ink={icon:'city',color:'#234258',size:14,width:1.2,steep:.62,high:.72,side:0,style:'随层级',snap:true,rise:'middle'};
 let smoothEdge=true,brushSize={elevate:65,biome:36,land:32,cut:26,region:32,lake:24,river:5,dry:16,ridge:32,unridge:20,warp:75,border:2};
 function id(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
 const esc=s=>String(s??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
@@ -77,6 +77,8 @@ function change(data,title='修改',selection,localEdit){
 function touched(title){
  invalidateAnalysis();
  if(scope&&!reg(scope)?.rings.length)scope='';if(!reg(regionId))regionId=scope;
+ if(!landDistrict())landOwner='';
+ if(!surfaceKnown(biome))biome='针叶林';
  if(selected&&!active())selected='';
  dirty=true;$('status').textContent=title;refresh();scheduleSave();
 }
@@ -95,7 +97,7 @@ function addObject(f){if(f.pts&&!validPath(f.pts))return;if(blocked(keyOf(f)))re
 function enter(k,locate=true){if(k&&chain(k).some(r=>r.hide))return toast('请先显示该政区及其上级');
  if(k&&!reg(k)?.rings.length)return toast('请先给这个政区画出范围');
  for(const r of chain(k))foldedRegions.delete(r.id);
- selection.clear();$('editRange').value='local';scope=k;regionId=k;selected=k;layer='';tab='regions';$('search').value='';if(locate)fit();refresh()}
+ selection.clear();$('editRange').value='local';scope=k;landOwner='';regionId=k;selected=k;layer='';tab='regions';$('search').value='';if(locate)fit();refresh()}
 function highlight(o,locate=false,keepSet=false){
  if(!keepSet)selection.clear();
  if(!o)return;layer='';selected=o.id;

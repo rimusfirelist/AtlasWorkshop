@@ -58,7 +58,7 @@ function toolProperties(p){
  field(p,'直径 px',brushSize[tool],'number',v=>{brushSize[tool]=v;$('diam').value=v;settings()},{min:1,max:220}).id='propDiameter';
  button(p,'数位板与笔刷…',clickId('tablet'))
 }
-const paneNames={inkPanel:'属性色环',overview:'导航器',history:'历史记录',analysis:'分析',regions:'政区',layers:'图层',items:'对象',inspector:'属性',reliefPanel:'高程与水文',networkPanel:'交通网络',timePanel:'年代',layoutPanel:'版面'};
+const paneNames={inkPanel:'画笔',overview:'导航器',history:'历史记录',analysis:'分析',regions:'政区',layers:'图层',items:'对象',inspector:'属性',reliefPanel:'高程与水文',networkPanel:'交通网络',timePanel:'年代',layoutPanel:'版面'};
 const paneNodes={},recordPairs={regions:['search','list'],layers:['layerSearch','layerList'],items:['itemSearch','itemList']};
 let savedLayout=readLocal(workspaceKey,{}),workspaceName='design',panes,hiddenWorkspace=false,previousTab='',panelIndex=20,resumeTable=false;
 function rememberWorkspace(){

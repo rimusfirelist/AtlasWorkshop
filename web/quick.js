@@ -5,10 +5,10 @@ const families={
  hydro:['水系地貌','river'],landuse:['界线用地','region'],stars:['收藏','star']
 };
 const drawPrefs='atelier.quick.favorites',lastDraw={};
-let favorites=readLocal(drawPrefs,[]),family='traffic',sampleKey='',quickCache=null,quickList=[];
+let favorites=readLocal(drawPrefs,[]),family='traffic',sampleKey='',quickCache=null,brushCache=null,quickList=[];
 function drawList(){
- if(quickCache===doc.symbols&&quickList.length)return quickList;
- quickCache=doc.symbols;
+ if(quickCache===doc.symbols&&brushCache===doc.annotationBrushes&&quickList.length)return quickList;
+ quickCache=doc.symbols;brushCache=doc.annotationBrushes;
  const groups={
   traffic:'road rail route freeway arterial localRoad trail cycleway ferryWay',
   hydro:'river lake ridge width dry recoast warp waterway seasonal watershed dike isohypse indexContour supplement isobath',
@@ -29,6 +29,12 @@ function drawList(){
    }})
   }
  }
+ for(const b of doc.annotationBrushes||[])quickList.push({
+  id:'biome.'+b.id,name:b.name,group:'ground',use:()=>selectSurface(b.id),icon:()=>{
+   const svg=svgIcon('biome');svg.firstChild.setAttribute('d','M6 7'+surfacePath(b)+'M13 7'+surfacePath(b)+'M10 13'+surfacePath(b));
+   svg.firstChild.setAttribute('transform','scale(1.3)');svg.firstChild.setAttribute('stroke-width','1');return svg
+  }
+ });
  for(const s of [...Object.values(signsByKey),...(doc.symbols||[])]){
   quickList.push({id:'sign.'+s.key,name:s.name,group:'signs',tag:s.group||'自定义',icon:()=>signIcon(s),use:()=>chooseSign(s.key,s.color)})
  }
@@ -84,13 +90,13 @@ function starDraw(x){
 }
 function syncDrawBar(){
  if(!$('families').childElementCount)return;
- const id=oneShot?'sign.'+oneShot.key:activeDraw(),cached=quickCache,match=drawList().find(x=>x.id===id);
+ const id=oneShot?'sign.'+oneShot.key:activeDraw(),cached=quickCache,oldBrushes=brushCache,match=drawList().find(x=>x.id===id);
  if(match){
   if(!inFamily(family).includes(match))family=match.group;
   lastDraw[family]=id
  }
  const list=inFamily(family);
- if(sampleKey!==family||cached!==quickCache){
+ if(sampleKey!==family||cached!==quickCache||oldBrushes!==brushCache){
   sampleKey=family;
   const samples=$('samples');samples.replaceChildren();
   for(const x of list.slice(0,18))quickButton(samples,x);

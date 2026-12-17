@@ -7,6 +7,7 @@ function checkDocument(o){
  ok(rings(o.rings)&&Array.isArray(o.features)&&Array.isArray(o.regions));
  if(o.symbols)ok(Array.isArray(o.symbols)&&o.symbols.length<=512&&o.symbols.every(validSign)&&new Set(o.symbols.map(s=>s.key)).size===o.symbols.length);
  const known=k=>typeof k==='string'&&(Object.hasOwn(icons,k)||o.symbols?.some(s=>s.key===k));
+ validateAnnotations(o,ok);validateBoundaryStyles(o,ok);
  const ids=new Set();
  for(let f of [...o.regions,...o.features]){
   ok(f.id&&typeof f.id==='string'&&!ids.has(f.id));ids.add(f.id);
@@ -53,7 +54,7 @@ function checkDocument(o){
    let kind=byId.get(f.layerId)?.kind;
    ok(kind==='point'?coord([f.x,f.y])&&!f.rings&&!f.pts:kind==='line'?f.pts?.length>=2&&!f.rings:kind==='polygon'&&f.rings?.length&&!f.pts)
   }
-  if(f.type==='pattern')ok(f.rings?.length&&Object.hasOwn(biomes,f.style)&&(!f.spacing||Number.isFinite(f.spacing)&&f.spacing>0));
+  if(f.type==='pattern')ok(f.rings?.length&&Object.hasOwn(biomes,f.style)&&(!f.brushId||!!annotation(f.brushId,o))&&(!f.spacing||Number.isFinite(f.spacing)&&f.spacing>0));
   if(f.traffic)ok(Number.isFinite(f.traffic.speed)&&f.traffic.speed>0&&Number.isFinite(f.traffic.grade)&&['both','forward','back'].includes(f.traffic.one));
   if(f.attrs)ok(typeof f.attrs==='object'&&!Array.isArray(f.attrs)&&Object.values(f.attrs).every(v=>typeof v==='string'||Number.isFinite(v)||typeof v==='boolean'));
   if(f.extent)ok(f.extent.length===4&&f.extent.every(Number.isFinite))
@@ -91,7 +92,7 @@ function pendingPath(){
  if(heldTool?.switched&&heldTool.draft&&!vertices.length)return heldTool.draft;
  if(!vertices.length||!pathTools.includes(tool))return;
  const {high,steep,side,profile,rise,style,snap}=ink;
- return {tool,pts:vertices.slice(),preset:drawPreset,mode:activeTip(),surface:biome,eraseTarget,eraseLayer,handles:penEnabled()?vertices.map(p=>handles.get(p)):undefined,target:activeVector,regionId,
+ return {tool,landOwner:landDistrict()?.id,pts:vertices.slice(),preset:drawPreset,mode:activeTip(),surface:biome,eraseTarget,eraseLayer,handles:penEnabled()?vertices.map(p=>handles.get(p)):undefined,target:activeVector,regionId,
   operation:$('operation').selectedIndex,smoothEdge,diameter:brushSize[tool],river:{...riverInk},
   pen:{high,steep,side,profile,rise,style,snap,icon:ink.icon}}
 }
@@ -102,7 +103,7 @@ function resumePath(s){
  if(s.preset&&!(s.preset===k||Object.hasOwn(presets,s.preset)&&presets[s.preset][1]===k))return toast('路径样式无效，已保留地图');
  if(tips[k]){
   tips[k]=s.mode==='bezier'?'bezier':'straight';
-  if(Object.hasOwn(biomes,s.surface))biome=s.surface;
+  if(surfaceKnown(s.surface))biome=s.surface;
   if(Object.hasOwn(eraseKinds,s.eraseTarget))eraseTarget=s.eraseTarget;
   if(layerBy(s.eraseLayer)?.kind)eraseLayer=s.eraseLayer
  }
@@ -112,6 +113,7 @@ function resumePath(s){
   const d=s.handles[i];if(Array.isArray(d)&&d.length===2&&d.every(t=>Number.isFinite(t)&&Math.abs(t)<1e7))handles.set(p,d)
  });
  if(reg(s.regionId))regionId=s.regionId;
+ if(k==='land'&&reg(s.landOwner)?.parent===scope)landOwner=s.landOwner;
  if(layerBy(s.target)?.kind===k)activeVector=s.target;
  if(brushSize[k]&&Number.isFinite(s.diameter))brushSize[k]=clamp(s.diameter,1,220);
  if(k==='edge')smoothEdge=!!s.smoothEdge;
@@ -129,7 +131,7 @@ function resumePath(s){
  chooseTool(k,s.preset||'');
  if(Number.isInteger(s.operation)&&$('operation').options[s.operation])$('operation').selectedIndex=s.operation;
  if(k==='border')ink.style=$('operation').value;
- if(k==='eraser'&&s.pen?.style&&['国界','停火线','长城'].includes(s.pen.style))ink.style=s.pen.style;
+ if(k==='eraser'&&s.pen?.style&&Object.hasOwn(manualChoices(),s.pen.style))ink.style=s.pen.style;
  if(k==='eraser'&&typeof s.pen?.icon==='string'&&symbolFor(s.pen.icon))ink.icon=s.pen.icon;
  vertices=s.pts.slice();localOptions();syncPointActions();requestPaint();toast('已恢复 '+vertices.length+' 个控制点 · 可继续落笔或按 Enter 完成')
 }
@@ -277,8 +279,9 @@ $('export').onclick=()=>modal('导出地图',a=>{
 },'导出');
 $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
  note(a,'01   新建空白地图或拖入 .atlas 工程。图层面板的参考图可导入自己的手稿。B 恢复笔刷，E 擦当前属性。轻按切换，长按临时使用。F5 调整笔刷设置。');
+ note(a,'手绘   从画笔面板或 F5 搜索笔刷。＋ 标注可自绘纹理。陆地默认无归属，Alt 单击已划区的陆地可吸取归属，G 可调整区界。');
  note(a,'02   R 画河，L 画湖，D 擦水系，M 画山，Alt 单击吸取当前类别，E 擦除。地理笔刷可取道路、山河与海陆，选政区后可取政区。标注笔刷可取群系、符号和文字样式。工具上栏设置压感。V 选择对象后可调整属性或按 Delete 删除。');
- note(a,'03   添加政区后按 G 涂抹，或 P 沿边闭合划入。点 › 进入政区，点 + 添加下级。政区树支持锁定、隐藏、同级排序、F2 重命名和整理重叠。世界层显示国家，进入后显示下一级。');
+ note(a,'03   在政区面板点「交界」设置各级线型。添加政区后按 G 涂抹，或 P 沿边闭合划入。点 › 进入政区，点 + 添加下级。政区树支持锁定、隐藏、同级排序、F2 重命名和整理重叠。世界层显示国家，进入后显示下一级。');
  note(a,'04   S 标符号，T 写地名，K 设置图例。I 测距。滚轮缩放，按空格拖动平移。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。');
  note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。逐点路径也能保存。每个工程保留五份自动草稿。工程包含导入的参考图。');
  note(a,'06   X 沿线切分无下级的政区，起点和终点都要在虚线框外。A 直接编辑节点。拖动节点移动，单击线段插点，选中节点按 Delete 删除。Q 框选，Shift 追加。1 / 2 / 3 分别绘制点、线、面，J 绘制地表。');
@@ -298,7 +301,7 @@ if(host)host.addEventListener('message',e=>{
   if(m.driver)tablet.driver=m.driver;
   penStatus=m.text;$('tablet').title=m.text;if(native)toast(m.text)
  }
- if(m.type==='loaded'){try{loadProject(JSON.parse(m.data))}catch(err){toast(err.message)}}
+ if(m.type==='loaded'){try{loadProject(JSON.parse(m.data));if(m.paintWorkspace===true)loadWorkspace('paint')}catch(err){toast(err.message)}}
  if(m.type==='saved'){if(savedStamp?.revision===pathRevision&&savedStamp.doc===doc&&savedStamp.layout===spaceSignature){dirty=false;refresh()}toast('工程已写入 · '+m.name);savedStamp=null}
  if(m.type==='error')toast(m.text)
 });
