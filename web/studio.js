@@ -89,9 +89,9 @@ function setLayer(id,patch){change({layers:doc.layers.map(l=>l.id===id?{...l,...
 function blocked(k){let a=doc.layers.find(l=>l.id===k);if(!a||!a.visible||a.locked){toast(layerName(k)+'图层已隐藏或锁定');return true}return false}
 function swap(o,patch){let k=o.type?'features':'regions';if(blocked(keyOf(o)))return;
  change({[k]:doc[k].map(f=>f===o?{...o,...patch}:f)},'修改属性')}
-function addObject(f){if(blocked(keyOf(f)))return;f.id=id();change({features:doc.features.concat(f)},'新建'+layerName(keyOf(f)),f.id)}
+function addObject(f){if(f.pts&&!validPath(f.pts))return;if(blocked(keyOf(f)))return;f.id=id();change({features:doc.features.concat(f)},'新建'+layerName(keyOf(f)),f.id)}
 function enter(k,locate=true){if(k&&!reg(k)?.rings.length)return toast('请先给这个政区画出范围');
- selection.clear();scope=k;regionId=k;selected=k;layer='';tab='regions';$('search').value='';if(locate)fit();refresh()}
+ selection.clear();$('editRange').value='local';scope=k;regionId=k;selected=k;layer='';tab='regions';$('search').value='';if(locate)fit();refresh()}
 function highlight(o,locate=false,keepSet=false){
  if(!keepSet)selection.clear();
  if(!o)return;layer='';selected=o.id;
@@ -104,6 +104,7 @@ function highlight(o,locate=false,keepSet=false){
  refresh()
 }
 function refresh(){
+ syncRange();
  if(!symbolFor(ink.icon)){ink.icon='city';ink.stamp=false;if(tool==='marker')localOptions()}
  host?.postMessage({cmd:'dirty',value:dirty});
  $('fileTitle').textContent=doc.title+(currentEra()?' · '+currentEra().year:'')+(dirty?'  •':'');$('undo').disabled=!past.length;$('redo').disabled=!future.length;

@@ -140,7 +140,7 @@ function slicedRivers(f,pieces){
 }
 let widthHover=null;
 function widthTarget(p){
- if(!layerBy('river')?.visible||scope&&!contains(reg(scope).rings,p))return null;
+ if(!layerBy('river')?.visible||localOnly()&&!inRegion(p))return null;
  const list=groupsFor(doc.features).get('river')||[];let hit=null,best=Infinity;
  for(let o of list){
   if(o.canal||o.pts.length<2||!visibleObject(o)||o.path)continue;
@@ -255,4 +255,53 @@ function renderWetStroke(c,g){
  const rs=sampledRiver(g.pts,g.radii,brushSize.river/2/view.s);
  c.save();c.translate(W/2-view.x*view.s,H/2-view.y*view.s);c.scale(view.s,view.s);
  c.fillStyle=riverInk.colour;c.fill(new Path2D(ribbonPath(g.pts,rs)));c.restore()
+}
+
+// A confluence is a coincident outlet on a channel, not a crossing of two lines.
+// Preserve its fraction on the edited segment, including inserted/deleted vertices.
+function moveConfluences(old,edited,node,del){
+ const changed=new Map([[old,edited]]),queue=[[old,edited,node,del]];
+ for(let [source,next,n,removed] of queue){
+  const ps=source.pts,j=n.j;
+  const start=Math.max(0,j-1),end=Math.min(ps.length-1,n.insert?j:j+1);
+  if(end<=start)continue;
+  const to=end+(n.insert?1:removed?-1:0);
+  const affected=ps.slice(start,end+1),target=next.pts.slice(start,to+1);
+  const box=expand(bounds(affected),.00024);
+  for(const f of doc.features){
+   if(changed.has(f)||f.type!=='river'||f.canal||f.pts.length<2)continue;
+   const p=f.pts.at(-1);
+   if(!overlaps(box,[...p,...p]))continue;
+   const hit=closestPath(p,[affected],false,.00024);if(!hit)continue;
+   let sub=target,t;
+   if(removed){
+    t=(chainage(affected)[hit.j-1]+distance(hit.p,affected[hit.j-1]))/(chainage(affected).at(-1)||1)
+   }else{
+    t=distance(hit.p,affected[hit.j-1])/(distance(affected[hit.j-1],affected[hit.j])||1);
+    if(!n.insert)sub=target.slice(hit.j-1,hit.j+1)
+   }
+   const pos=sub.length===1?sub[0]:pt(...pointAlong(sub,t*chainage(sub).at(-1)));
+   if(distance(pos,p)<.00012)continue;
+   if(distance(pos,f.pts.at(-2))<.0001){toast('支流末段会重合，请换一个位置');return false}
+   const points=f.pts.slice();points[points.length-1]=pos;
+   if(!validPath(points.slice(-2)))return false;
+   const moved=rebuildLine(f,points);
+   changed.set(f,moved);queue.push([f,moved,{j:points.length-1},false])
+  }
+ }
+ const count=changed.size-1;
+ change({features:doc.features.map(f=>changed.get(f)||f)},count?'调整河道及 '+count+' 条支流':'调整河道节点');
+ return true
+}
+function reversedRiver(o){
+ const ps=o.pts.slice().reverse();
+ if(!o.radii)return {...o,pts:ps};
+ const rs=o.radii.slice().reverse();
+ if(o.widthMode==='flow'){
+  // Reverse the pressure samples relative to the gradient, not the gradient itself.
+  const head=Number.isFinite(o.flowHead)?clamp(o.flowHead,.01,1):clamp(o.radii[0]/o.radii.at(-1),.01,1);
+  const before=widthSeries(o.pts,head,1).reverse(),after=widthSeries(ps,head,1);
+  return riverWidths({...o,flowHead:head},ps,rs.map((r,i)=>r*after[i]/before[i]),'flow')
+ }
+ return {...o,pts:ps,radii:rs}
 }

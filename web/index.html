@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' data: blob:;style-src 'self' 'unsafe-inline';connect-src 'self';base-uri 'none';object-src 'none'">
-<title>Atlas Workshop · 绘图室</title><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="toolbar.css">
+<title>Atlas Workshop · 绘图室</title><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="toolbar.css"><link rel="stylesheet" href="quick.css">
 </head><body>
 <header><div class="brand" title="Atlas Workshop · 绘图室 0.4"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="6" fill="#0c2038"/><path d="M4 23 13 6h4l9 17h-4L15 9 8 23zM11 23l4-8 4 8-4-2z" fill="#7cbaff"/></svg></div>
 <nav id="menus" aria-label="主菜单"></nav><span id="appTitle">Atlas Workshop</span><nav id="spaces" aria-label="工作区预设"></nav><button id="copySpace" title="复制当前工作区">＋</button><button id="spaceOptions" title="管理工作区">⌄</button>
@@ -20,9 +20,12 @@
 <button id="undo" data-icon="undo" title="撤销 Ctrl+Z"></button><button id="redo" data-icon="redo" title="重做 Ctrl+Shift+Z"></button>
 <button id="save" data-icon="save" title="保存可编辑工程 Ctrl+S"></button>
 <button id="export" class="action" data-icon="export">导出</button></div>
+<nav id="drawBar" aria-label="快速绘制"><div id="families"></div><div id="samples"></div><button id="browseDraw" aria-expanded="false" aria-controls="drawShelf">全部 ▾</button></nav>
+<aside hidden id="drawShelf"><input type="search" id="drawSearch" aria-label="搜索所有画法" placeholder="搜索所有画法、符号或分类"><div id="choices"></div><div id="shelfFoot"></div></aside>
 <main><div id="rail"><button id="columns" title="切换单列与双列">‹‹</button><nav id="tools"></nav><div id="railFoot"><button id="paintchips" title="设置海面和陆地颜色"><b></b><b></b></button><button id="hidePanels" data-icon="max" title="收放面板   Tab"></button></div></div>
-<div id="leftBank" class="bank"></div><div id="leftGrip" class="sideResize"></div><div id="middle"><div id="crumbs"><div id="document"><span id="fileTitle"></span><span id="docZoom"></span></div><div id="crumb"></div><select id="goto" aria-label="跳转视野"></select><button id="mark" data-icon="star" title="收藏当前视野"></button><button id="fit" data-icon="fit" title="适合窗口 F"></button></div>
-<section id="stage"><canvas id="scene"></canvas><canvas id="hud"></canvas><div id="notice" role="status"></div><div id="scale"></div><div id="pointer" hidden></div><div id="readout" hidden></div><div id="compareBar" hidden title="拖动分隔线比较年代"><span></span></div></section>
+<div id="leftBank" class="bank"></div><div id="leftGrip" class="sideResize"></div><div id="middle"><div id="crumbs"><div id="document"><span id="fileTitle"></span><span id="docZoom"></span></div><div id="crumb"></div><select id="editRange" hidden aria-label="政区编辑范围" title="仅本区和邻区参考限制落笔范围，跨区绘制允许编辑邻区"><option value="local">仅本区</option><option value="ref">邻区参考</option><option value="linked">跨区绘制</option></select><button id="second" aria-label="对照视口" title="打开世界对照视口"></button><select id="goto" aria-label="跳转视野"></select><button id="mark" data-icon="star" title="收藏当前视野"></button><button id="fit" data-icon="fit" title="适合窗口 F"></button></div>
+<div id="stagePair"><section id="stage"><canvas id="scene"></canvas><canvas id="hud"></canvas><div id="notice" role="status"></div><div id="scale"></div><div id="pointer" hidden></div><div id="readout" hidden></div><div id="compareBar" hidden title="拖动分隔线比较年代"><span></span></div></section>
+<section id="companion" hidden><canvas id="otherMap" aria-label="世界对照 · 拖动平移，滚轮缩放，双击定位主视口"></canvas><div><span>世界对照</span><button id="frameOther" title="适合世界">全图</button><button id="closeOther" title="关闭对照视口">×</button></div></section></div>
 <section id="timeline" hidden><button id="prevEra" title="上一年代">◀</button><button id="timePlay">播放</button><button id="nextEra" title="下一年代">▶</button><input type="range" id="timeBar" min="0" max="1" step="1" aria-label="年代时间轴"><span id="timeYear"></span></section>
 <section id="dock" hidden><div id="dockGrip"></div><div id="dockbar"></div><div id="gridTable"></div></section></div>
 <div id="sideGrip" title="调整面板宽度"></div>
@@ -45,5 +48,5 @@
 <input id="heightFile" type="file" accept=".asc" hidden><input id="dataFile" type="file" accept=".geojson,.json,.csv" hidden>
 <script src="clipper.js"></script><script src="ridges.js"></script><script src="geometry.js"></script>
 <script src="studio.js"></script><script src="spatial.js"></script><script src="render.js"></script><script src="panels.js"></script><script src="editing.js"></script><script src="input.js"></script>
-<script src="exchange.js"></script><script src="datatable.js"></script><script src="workbench.js"></script><script src="workspace.js"></script><script src="terrain.js"></script><script src="traffic.js"></script><script src="epochs.js"></script><script src="lettering.js"></script><script src="layout.js"></script><script src="example.js"></script><script src="rivers.js"></script><script src="toolbar.js"></script><script src="signs.js"></script><script src="context.js"></script><script src="files.js"></script>
+<script src="exchange.js"></script><script src="datatable.js"></script><script src="workbench.js"></script><script src="workspace.js"></script><script src="terrain.js"></script><script src="traffic.js"></script><script src="epochs.js"></script><script src="lettering.js"></script><script src="layout.js"></script><script src="example.js"></script><script src="rivers.js"></script><script src="toolbar.js"></script><script src="signs.js"></script><script src="context.js"></script><script src="views.js"></script><script src="quick.js"></script><script src="files.js"></script>
 </body></html>

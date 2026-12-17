@@ -151,7 +151,7 @@ function signIcon(s,colour='currentColor'){
 }
 function placeSign(p){
  if(blocked('marker'))return;
- if(scope&&!contains(reg(scope).rings,p))return toast('请选择当前政区内的位置');
+ if(localOnly()&&!inRegion(p))return toast('请选择当前政区内的位置');
  addObject({type:'marker',x:p[0],y:p[1],size:ink.size/view.s,icon:ink.icon,color:ink.color,text:'',custom:true,stamp:true})
 }
 function chooseSign(key,color,at=null){

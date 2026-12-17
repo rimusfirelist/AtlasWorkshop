@@ -53,8 +53,8 @@ const toolVariants={
  edge:()=>['增加陆地','切去陆地','勾画湖岸','划入政区','划出政区','湿地','旱区'].map((s,i)=>[s,'',()=>edgeMode(i)]),
  lake:()=>[['湖泊笔刷','L',()=>chooseTool('lake')],['逐点勾画湖岸','',()=>edgeMode(2)]],
  region:()=>[['画笔划入','G',()=>chooseTool('region')],['画笔划出','',()=>{if(chooseTool('region'))$('operation').selectedIndex=1}],['勾画区界','',()=>edgeMode(3)],['勾边划出','',()=>edgeMode(4)]],
- line:()=>[['普通线','2',()=>chooseTool('line')],...paletteExtras().slice(0,3)],
- polygon:()=>[['普通面','3',()=>chooseTool('polygon')],...paletteExtras().slice(3)],
+ line:()=>[['普通线','2',()=>choosePreset('line')],...paletteExtras().slice(0,3)],
+ polygon:()=>[['普通面','3',()=>choosePreset('polygon')],...paletteExtras().slice(3)],
  marker:()=>[['打开图例符号库…','',()=>openSymbols()],['新建自定义图标…','',()=>editSign()],null,...['capital','city','village','port','airport','peak','spring'].map(k=>[icons[k],'',()=>chooseSign(k)])],
  biome:()=>Object.keys(biomes).map(k=>[k,'',()=>{if(chooseTool('biome')){biome=k;localOptions()}}]),
  river:()=>[...pathVariants('river'),null,...Object.entries(riverModes).map(([k,v])=>[v,'',()=>{if(chooseTool('river')){riverInk.profile=k;if(k==='pressure')pathModes.river='free';localOptions();properties()}}]),null,['按高程生成河网…','',()=>doc.dem?flowDialog():toast('请先在地形工作区建立高程')]],
@@ -121,10 +121,11 @@ function syncPointActions(){
 }
 function undoDrawing(redo){
  if(!vertices.length&&!undoPoints.length)return rewind(redo);
- const a=redo?undoPoints:vertices,b=redo?vertices:undoPoints;if(a.length)b.push(a.pop());
+ const a=redo?undoPoints:vertices,b=redo?vertices:undoPoints;if(a.length){b.push(a.pop());notePath()}
  measureFixed=false;syncPointActions();overlay()
 }
 function cancelPoints(){
+ if(vertices.length)notePath();
  vertices=[];undoPoints=[];measureFixed=false;gesture=null;syncPointActions();overlay();requestPaint()
 }
 function quickNumber(bar,label,value,min,max,fn,unit='',title=label){

@@ -1,0 +1,32 @@
+#drawBar,#families,#samples,#shelfFoot,.drawCell{display:flex;align-items:center;gap:3px}
+#drawBar{background:var(--low);border-bottom:1px solid var(--black);flex:none;height:38px;padding:3px 9px;gap:8px}
+#drawBar button,#drawShelf button{height:28px;padding:3px 7px}
+#drawBar button.on,#drawShelf button.on{background:var(--sel);box-shadow:inset 0 -2px var(--accent)}
+#families{flex:none;padding-right:7px;border-right:1px solid var(--edge)}
+#families button:not(.on) svg{color:var(--dim)}
+#samples{flex:auto;min-width:0;overflow:auto;scrollbar-width:none;color:var(--dim);white-space:nowrap}
+#samples button{background:var(--panel);color:var(--text)}
+#samples button:hover{background:var(--edge)}
+#samples .drawSample svg,#choices svg{width:20px;height:20px}
+#browseDraw{background:var(--panel);flex:none}
+#drawShelf{position:fixed;right:8px;top:var(--shelfTop,110px);z-index:85;padding:9px;width:548px;border:1px solid var(--black);background:var(--panel);border-radius:5px;box-shadow:0 6px 25px #0008}
+#drawSearch{width:100%;height:29px}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;max-height:min(47vh,410px);overflow:auto;margin:8px 0}
+.drawCell{min-width:0}
+.drawCell button.drawSample{flex:1;justify-content:start;min-width:0;overflow:hidden}
+.starDraw,#shelfFoot span{color:var(--dim);margin-left:auto}
+#shelfFoot{border-top:1px solid var(--edge);padding-top:5px}
+@media(max-width:1150px){#drawBar{gap:4px;padding-inline:5px}#drawBar button{padding-inline:5px}#families{gap:0}}
+@media(max-width:920px){#families button svg{display:none}#drawBar{height:34px}}
+#stagePair{display:flex;flex:1;min-height:0}
+#stage{min-width:0}
+#companion{position:relative;flex:0 0 38%;border-left:4px solid var(--black);min-height:0}
+#otherMap{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+#otherMap:active{cursor:grabbing}
+#companion>div{display:flex;position:absolute;align-items:center;left:6px;top:6px;background:#21252be6;padding:1px 4px 1px 9px;border-radius:3px}
+#editRange{width:auto;max-width:103px;padding:3px}
+#editRange.linked{color:#ffbf7d}
+#middle{container-type:inline-size}
+@container(max-width:650px){#goto{max-width:86px}#document{min-width:0;max-width:27%}#crumbs{gap:2px}}
+@container(max-width:510px){#goto,#mark,#docZoom{display:none}#companion{flex-basis:44%}}
+.exportPreview{display:block;max-height:min(205px,32vh);max-width:100%;margin:9px auto;border:1px solid var(--black)}

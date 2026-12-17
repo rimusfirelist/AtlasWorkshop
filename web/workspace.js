@@ -255,14 +255,14 @@ function mountPanels(){
 function hideWorkspace(all=true){
  unzoomPanel();
  hiddenWorkspace=!hiddenWorkspace;
- $('rail').hidden=$('options').hidden=hiddenWorkspace&&all;
+ $('drawBar').hidden=$('rail').hidden=$('options').hidden=hiddenWorkspace&&all;
  if(hiddenWorkspace){resumeTable=!$('dock').hidden;showTable(false)}
  else if(resumeTable)showTable(true);
  $('workspace').value=hiddenWorkspace?'focus':workspaceName;sizeBanks();drawSpaceTabs();syncTimeline();requestPaint()
 }
 function loadWorkspace(name,reset=false){
  if(name==='focus'){if(!hiddenWorkspace)hideWorkspace();return}
- workspaceName=name;hiddenWorkspace=false;$('rail').hidden=$('options').hidden=false;
+ workspaceName=name;hiddenWorkspace=false;$('drawBar').hidden=$('rail').hidden=$('options').hidden=false;
  const saved=savedLayout[name];
  panes=!reset&&validLayout(saved)?saved:structuredClone(spaceCatalog.find(s=>s.key===name)?.base||initialLayout(name));
  if(reset)document.documentElement.style.removeProperty('--table');

@@ -47,7 +47,7 @@ function settings(){
 $('diam').oninput=()=>{brushSize[tool]=+$('diam').value;settings();if($('propDiameter'))$('propDiameter').value=$('diam').value}
 $('smooth').oninput=()=>tablet.stabilize=+$('smooth').value/100;
 $('smooth').onchange=()=>savePrefs();
-$('operation').onchange=()=>{if(tool==='border')ink.style=$('operation').value;if(tool==='edge')localOptions()};
+$('operation').onchange=()=>{if(tool==='border')ink.style=$('operation').value;if(tool==='edge')localOptions();syncDrawBar()};
 $('stylus').onclick=()=>{tablet.enabled=!tablet.enabled;savePrefs();settings()};
 $('curved').onclick=()=>{smoothEdge=!smoothEdge;settings();overlay()};
 function tabletFields(a){

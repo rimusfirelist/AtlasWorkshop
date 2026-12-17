@@ -58,10 +58,10 @@ function intersectsScope(o,rs){
 }
 function visibleObject(o){
  const l=layerBy(keyOf(o));
- return !!l?.visible&&!o.hide&&(o.type?(!scope||!o.worldOnly&&(o.path||intersectsScope(o,reg(scope).rings))):o.parent===scope)
+ return !!l?.visible&&!o.hide&&(o.type?(!localOnly()||!o.worldOnly&&(o.path||intersectsScope(o,reg(scope).rings))):o.parent===scope)
 }
 function pickAt(p,paths=false){
- if(scope&&!contains(reg(scope).rings,p))return;
+ if(localOnly()&&!inRegion(p))return;
  const tol=6/view.s,groups=groupsFor(doc.features);
  for(let l of doc.layers){
   if(!l.visible)continue;
@@ -92,7 +92,7 @@ function snapTo(p,except=null,water=false,px=10){
   if(water&&l.id!=='river'&&l.id!=='lake')continue;
   const items=l.id==='region'?currentRegions():groupsFor(doc.features).get(l.id)||[];
   for(let o of items){
-   if(o===except||o.hide||o.type==='pattern'||o.type==='label'||!overlaps(boxOf(o),expand([...p,...p],t)))continue;
+   if(o===except||o.hide||localOnly()&&!visibleObject(o)||o.type==='pattern'||o.type==='label'||!overlaps(boxOf(o),expand([...p,...p],t)))continue;
    if(o.rings)inspect(o.rings,true);
    else if(o.pts)inspect([o.pts],false);
    else if(pointObject(o)&&distance([o.x,o.y],p)<t){z=[o.x,o.y];t=distance(z,p)}
@@ -112,7 +112,7 @@ function intersects(o,rings){
  if(o.rings)return bool(o.rings,rings,'keep').length>0;
  return false
 }
-function withinScope(o){return !scope||o.id===scope||(!o.type?chain(o.id).some(t=>t.id===scope):intersects(o,reg(scope).rings))}
+function withinScope(o){return !scope||o.type&&!localOnly()||o.id===scope||(!o.type?chain(o.id).some(t=>t.id===scope):intersects(o,reg(scope).rings))}
 function vectorLayer(name,kind,opts={}){
  return {id:'v_'+id(),kind,name,color:({point:'#9f4866',line:'#a15a27',polygon:'#348970'})[kind],stroke:'#4b4139',width:kind==='polygon'?1:kind==='point'?5:2.4,
   style:'solid',fill:35,labels:true,visible:true,locked:false,opacity:1,fields:[],...opts}
@@ -125,7 +125,7 @@ function makeLayer(l,objects=[],msg='新建矢量图层'){
 }
 function rebuildLine(o,pts,radii=o.radii){
  const result={...o,pts};
- if(o.type==='river'&&radii&&!o.canal)return riverWidths(o,pts,radii,o.widthMode==='flat'?'flat':'sampled');
+ if(o.type==='river'&&radii&&!o.canal)return riverWidths(o,pts,radii,o.widthMode||'sampled');
  delete result.path;delete result.extent;return result
 }
 function translateObject(o,dx,dy){

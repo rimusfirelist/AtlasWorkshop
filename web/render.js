@@ -15,7 +15,17 @@ function polygonD(rings,detail=0){
 function lineD(f){
  return memo(f,'line',()=>f.path||'M'+f.pts.join(' '))
 }
-function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
+function fitLegend(n,sw,w,h){
+ // Minimise columns at full size. When the sheet is too small, fit every row together.
+ let best={scale:0};
+ for(let cols=1;cols<=Math.max(n,1);cols++){
+  const rows=Math.ceil(n/cols),scale=Math.min(1,Math.max(1,w-32)/(cols*sw),h*.72/(41+rows*19));
+  if(scale>best.scale)best={cols,rows,scale};
+  if(scale===1||cols*sw*best.scale>w)break
+ }
+ return best
+}
+function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,metrics=null){
  const clipIds=new Map();let out=[],defs=[],serial=0,t=v.s,ratio=1/t;
  const dx=w/2-v.x*t,dy=h/2-v.y*t,box=[-dx/t,-dy/t,(w-dx)/t,(h-dy)/t];
  const level=quality||svg?0:t<.75?1.1:t<1.8?.48:t<4?.18:0;
@@ -278,7 +288,8 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
   begin();const legendOpacity=layers.get('legend').opacity;
   if(svg)out.push('<g opacity="'+legendOpacity+'">');else c.globalAlpha=legendOpacity;
   const corner=doc.corner||'bl',compact=w<700||h<530,sw=legendOnly?184:compact?138:184;
-  let signs=[...new Set(of('marker').filter(f=>!inside||contains(primary,[f.x,f.y])).map(f=>f.icon))];
+  const signs=new Map();
+  for(const f of of('marker'))if(!inside||contains(primary,[f.x,f.y]))signs.set(f.icon+'|'+(f.color||'#214452').toLowerCase(),f);
   let arr=[];const topic=getTheme();
   if(topic&&layers.has(topic.layer)){
    arr.push(['note','',layerName(topic.layer)+' · '+topic.title]);
@@ -286,22 +297,29 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
    for(let [i,b] of topic.bins.entries())arr.push(['color',b.color,short(i?topic.bins[i-1].limit:topic.min)+' – '+short(b.limit)])
   }
   for(let l of list)if(l.kind&&l.id!==topic?.layer&&of(l.id).length&&l.legend!==false){arr.push([l.kind==='polygon'?'color':l.kind==='line'?'vline':'vpoint',l.color,l.name,l])}
-  if(layers.has('marker'))for(let s of signs)arr.push(['mark',s,symbolFor(s)?.name,of('marker').find(f=>f.icon===s)?.color]);
+  if(layers.has('marker'))for(let f of signs.values())arr.push(['mark',f.icon,symbolFor(f.icon)?.name,f.color]);
   if(layers.has('border'))for(let [s,val]of new Map(of('border').filter(f=>!f.extent||overlaps(f.extent,box)&&(!inside||overlaps(f.extent,bounds(primary)))).map(f=>[f.role,f.color])))arr.push(['border',val,s]);
   if(layers.has('pattern'))for(let style of new Set(of('pattern').filter(f=>overlaps(bounds(f.rings),box)&&(!inside||overlaps(bounds(f.rings),bounds(primary)))).map(f=>f.style)))arr.push(['pattern',biomes[style]||'#a66830',style]);
   if(layers.has('ridge')&&of('ridge').length)arr.push(['m','#725e50','山脉']);
   if((layers.has('river')&&of('river').length)||(layers.has('lake')&&of('lake').length))arr.push(['r','#2684ac','河流与湖泊']);
   if(doc.swatches&&layers.has('region'))for(let r of rs)arr.push(['color',themeColor(r,r.color),r.name]);
   if(doc.legendNotes)for(let n of doc.legendNotes.split('\n').filter(Boolean))arr.push(['note','',n]);
-  let cap=Math.max(1,Math.floor((h*.72-45)/19)),count=Math.min(cap,arr.length),cols=Math.max(1,Math.min(Math.floor((w-30)/sw),Math.ceil(arr.length/cap)));
-  if(legendOnly){cols=Math.min(Math.max(1,arr.length),Math.max(1,Math.round(Math.sqrt(19*arr.length*legendOnly.w/(sw*legendOnly.h)))));cap=Math.max(1,Math.ceil(arr.length/cols));count=cap}
-  let bh=41+count*19,bw=sw*cols,x=corner.endsWith('l')?16:w-bw-16,y=corner.startsWith('t')?15:h-bh-18;
+  let {cols,rows:cap,scale}=fitLegend(arr.length,sw,w,h);
+  if(legendOnly){
+   cols=Math.min(Math.max(1,arr.length),Math.max(1,Math.round(Math.sqrt(19*arr.length*legendOnly.w/(sw*legendOnly.h)))));
+   cap=Math.max(1,Math.ceil(arr.length/cols));scale=1
+  }
+  if(metrics)Object.assign(metrics,{entries:arr.length,font:scale*11,cols});
+  let bh=41+cap*19,bw=sw*cols;
+  let x=corner.endsWith('l')?16:w-bw*scale-16,y=corner.startsWith('t')?15:h-bh*scale-18;
   if(legendOnly){x=y=0;w=bw;h=bh}
-  else if(doc.legendPos){x=doc.legendPos[0]*Math.max(0,w-bw);y=doc.legendPos[1]*Math.max(0,h-bh)}
-  if(c===ctx&&!hideUI)legendBox={x,y,w:bw,h:bh};
+  else if(doc.legendPos){x=doc.legendPos[0]*Math.max(0,w-bw*scale);y=doc.legendPos[1]*Math.max(0,h-bh*scale)}
+  if(c===ctx&&!hideUI)legendBox={x,y,w:bw*scale,h:bh*scale};
+  if(svg)out.push('<g transform="scale('+scale+')">');else c.scale(scale,scale);
+  x/=scale;y/=scale;
   line('M'+x+' '+y+'h'+bw+'v'+bh+'h'+(-bw)+'Z','#fffef5ed','#728d95',.6);
   text(x+12,y+18,(doc.legendTitle||'图例').slice(0,Math.floor(bw/14)-1),13,'#183949',700,0,'start',null);
-  for(const [i,[kind,col,n,style]]of arr.slice(0,cap*cols).entries()){
+  for(const [i,[kind,col,n,style]]of arr.entries()){
    const a=x+15+Math.floor(i/cap)*sw,b=y+42+(i%cap)*19;
    if(kind==='vline'){
     const d='M'+a+' '+b+'h17';
@@ -318,7 +336,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false){
    if(kind==='border')line('M'+a+' '+b+'h18'+(n==='停火线'?'m-13 -3l6 6m0 -6l-6 6':n==='长城'?'m-14 0v-4h4v4':''),null,col,1.35,n==='国界'?[6,2,2,2]:[]);
    text(a+(kind==='note'?0:27),b,(n||'').slice(0,30),Math.min(11,(sw-30)/Math.max(1,Array.from(n||'').reduce((v,c)=>v+(/^[ -~]$/.test(c)?.56:1),0))),'#273947',500,0,'start',null)
   }
-  if(svg)out.push('</g>');end()
+  if(svg)out.push('</g></g>');end()
  }
  if(!legendOnly&&doc.page?.north!==false){
   const northX=doc.corner==='tr'&&doc.legend&&layers.has('legend')?37:w-37;
@@ -337,11 +355,11 @@ function scaleUnits(s){
  return [Number(n.toPrecision(4)),n*s/doc.km]
 }
 function paint(){
- legendBox=null;const st=performance.now();canvas.style.transform='';ctx.setTransform(dpr,0,0,dpr,0,0);drawMap(ctx,W,H,view);paintCompare(ctx);actual={...view};
+ legendBox=null;const st=performance.now();canvas.style.transform='';ctx.setTransform(dpr,0,0,dpr,0,0);drawMap(ctx,W,H,view);paintNeighbours(ctx);paintCompare(ctx);actual={...view};
  let [n,len]=scaleUnits(view.s);
  $('scale').innerHTML=n+' km<i style="width:'+len+'px"></i>';$('scale').style.right=doc.corner==='br'?'auto':'18px';$('scale').style.left=doc.corner==='br'?'18px':'auto';
  $('scale').hidden=doc.page?.scale===false;
  $('docZoom').textContent=' @ '+nice(view.s*100,1)+'%';
- updateNavigator();
+ updateNavigator();queueOther();
  $('load').textContent=Math.round(performance.now()-st)+' ms';$('zoom').textContent=+(view.s*100).toFixed(1)+'%';
 }

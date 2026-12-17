@@ -38,6 +38,7 @@ function dropdown(root,options,value,fn,title){
  n.value=value;n.onchange=()=>fn(n.value);root.append(n);return n
 }
 function localOptions(){
+ syncDrawBar();
  $('toolIcon').replaceChildren(svgIcon(tool));
  const bar=$('localOpts');bar.replaceChildren();
  drawingOptions(bar);
@@ -50,7 +51,7 @@ function localOptions(){
   color.onchange=()=>{ink.color=color.value;properties()};size.onchange=()=>{size.value=ink.size=clamp(+size.value,6,120);properties()};
   bar.append(color,el('span','','字号'),size,el('span','','px'))
  }
- if(tool==='biome')dropdown(bar,biomeNames,biome,v=>biome=v,'自然地表');
+ if(tool==='biome')dropdown(bar,biomeNames,biome,v=>{biome=v;syncDrawBar()},'自然地表');
  if(tool==='node'){
   button(bar,'删除节点',deleteVertex);button(bar,'断开',splitAtNode);button(bar,'反向',reverseLine)
  }
@@ -315,7 +316,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#menus')
 function commandPalette(){
  modal('查找命令',a=>{
   const search=el('input'),root=el('div','commands');search.placeholder='输入工具名称、菜单命令或快捷键';a.append(search,root);
-  const list=[...windowCommands().filter(Boolean),...Object.values(menuSpec).flat().filter(Boolean),['图例符号库','',()=>openSymbols()],...paletteExtras(),...Object.entries(tools).map(([k,[name,key]])=>[name,key,()=>chooseTool(k)])];
+  const list=[...windowCommands().filter(Boolean),...Object.values(menuSpec).flat().filter(Boolean),['图例符号库','',()=>openSymbols()],...drawCommands(),...Object.entries(tools).map(([k,[name,key]])=>[name,key,()=>choosePreset(k)])];
   search.oninput=()=>{root.replaceChildren();commandList(root,list.filter(row=>row.slice(0,2).join(' ').toLowerCase().includes(search.value.toLowerCase())),true)};
   search.oninput();search.onkeydown=e=>{if(e.key==='Enter')root.querySelector('button')?.click()};
   return()=>{root.querySelector('button')?.click();return false}

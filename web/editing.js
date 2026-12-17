@@ -5,6 +5,7 @@ function chooseVector(kind){
  return l
 }
 function addGeo(kind,points){
+ if(!validPath(points,kind==='polygon'))return false;
  const exists=chooseVector(kind);
  if(!exists&&doc.layers.some(l=>matchesTool(l,kind))){toast('目标图层已锁定或隐藏，请解锁或另建图层');return false}
  const l=exists||makeTarget(kind);
@@ -18,16 +19,17 @@ function drawVertex(k,e,p){
  if(measureFixed)cancelPoints();
  let q=e.shiftKey||byPoints(k)||k==='split'||k==='edge'||k==='measure'||k==='acreage'?p:snapTo(p);
  if(k==='point')return addGeo(k,[q]);
- if(!vertices.length||distance(q,vertices.at(-1))*view.s>1.5){vertices.push(q);undoPoints=[]}
+ if(['river','border','ridge','line','polygon'].includes(k)&&localOnly()&&!inRegion(q))return rangeWarning();
+ if(!vertices.length||distance(q,vertices.at(-1))*view.s>1.5){vertices.push(q);undoPoints=[];notePath()}
  cursor=q;syncPointActions();overlay()
 }
 function completeDrawing(free=false){
  if(byPoints()){
   if(vertices.length<2)return toast('请至少放置两个点');
   if(blocked(tool))return;
-  const pts=pathPoints(vertices.slice());
+  const previous=doc,pts=pathPoints(vertices.slice());
   commitStroke({k:tool,pts,radii:pts.map(()=>brushSize[tool]*.5/view.s),free:free===true});
-  cancelPoints();return
+  if(previous!==doc)cancelPoints();return
  }
  if(tool==='edge')return closeOutline();
  if(tool==='split')return splitDistrict();
@@ -94,7 +96,11 @@ function editNodeData(node,dest,del=false){
    const high=o.high.slice();if(del)high.splice(j,1);else if(insert)high.splice(j,0,(high[j]+high[j-1])/2);result.high=high
   }
  }
- selectedNode=null;swap(o,result);
+ if(!validGeometry(result))return;
+ if(o.type==='river'&&!o.canal){
+  if(!moveConfluences(o,result,node,del))return
+ }else swap(o,result);
+ selectedNode=null;
  if(!del)selectedNode={object:active(),ring,j,p:dest};
  properties();overlay()
 }
@@ -149,7 +155,8 @@ function drawEditing(c){
 function reverseLine(){
  let o=active();if(!o?.pts)return toast('请先选择一条线');
  let f={...o,pts:o.pts.slice().reverse()};
- if(o.radii)f.radii=o.radii.slice().reverse();
+ if(o.type==='river')f=reversedRiver(o);
+ else if(o.radii)f.radii=o.radii.slice().reverse();
  if(o.type==='ridge'){
   f.fromT=1-(o.toT??1);f.toT=1-(o.fromT??0);if(Array.isArray(o.high))f.high=o.high.slice().reverse()
  }
