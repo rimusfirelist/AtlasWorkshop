@@ -1,13 +1,15 @@
-# Atlas Workshop 绘图室 v1.0.2
+# Atlas Workshop 绘图室 v1.1.0 · 随处创作
 
 [在线绘图室](https://rimusfirelist.github.io/AtlasWorkshop/) · [正式版下载与校验值](https://github.com/rimusfirelist/AtlasWorkshop/releases/latest) · [更新日志](CHANGELOG.md) · [图文手册](https://rimusfirelist.github.io/AtlasWorkshop/guide/)
 
+**随处创作 · Create Anywhere**　从作品库打开地图，在桌面与平板布局间切换。要换一台设备继续绘制，请先导出 `.atlas` 工程，再到另一台设备导入。
+
 | 平台 | 选择的文件 | 使用说明 |
 | --- | --- | --- |
-| Windows x64 | [MSI](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2-x64.msi) | 需要 WebView2。保存工程并退出应用后运行，可沿用旧目录或更改位置。 |
-| macOS 13+ | [通用 PKG](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2-macOS-universal.pkg) | Apple 芯片与 Intel 共用一个安装包。 |
-| Android 8+ | [APK](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2-Android.apk) | 使用系统文件选择器导入及导出工程。 |
-| 浏览器 | [离线 HTML](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2.html) | 下载后单独打开，包含编辑器、示例和手册。iPhone、iPad 推荐使用在线版。 |
+| Windows x64 | [MSI](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0-x64.msi) | 需要 WebView2。保存工程并退出应用后运行，可沿用旧目录或更改位置。 |
+| macOS 13+ | [通用 PKG](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0-macOS-universal.pkg) | Apple 芯片与 Intel 共用一个安装包。 |
+| Android 8+ | [APK](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0-Android.apk) | 使用系统文件选择器导入及导出工程。 |
+| 浏览器 | [离线 HTML](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0.html) | 下载后单独打开，包含编辑器、示例和手册。iPhone、iPad 推荐使用在线版。 |
 
 Windows 安装包未签名。Mac 安装包没有 Developer ID 签名和 Apple 公证。若系统阻止安装，可直接使用在线版。桌面版默认使用桌面布局，点平板图标切换到触控布局。在线版默认使用触控布局，点地图名可切回桌面布局。
 
@@ -102,7 +104,7 @@ dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 
 ```powershell
 ./installer/build.ps1
-./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.0.2-x64.msi
+./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.1.0-x64.msi
 ```
 
 输出在 `dist/`，包含 MSI 和嵌图的离线 HTML 手册。MSI 包含 .NET 运行时，另需系统的 WebView2 Runtime。默认目标为 `D:\Program Files\AtlasWorkshop`，可在安装向导中更改。没有 D 盘时使用系统 Program Files。安装成功后按需勾选当前用户的桌面快捷方式，默认不勾选。开始菜单始终保留启动入口和说明。

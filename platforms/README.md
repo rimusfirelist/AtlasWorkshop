@@ -1,4 +1,4 @@
-# Atlas Workshop v1.0.2
+# Atlas Workshop v1.1.0
 
 各平台共用 `web/` 下的编辑器，工程格式沿用 AtlasWorkshop/3。GitHub Pages 从 `gh-pages` 分支根目录发布。
 
