@@ -36,11 +36,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await ck('[data-space=data]');assert(await p.isVisible('#dock'));
   await ck('[data-space=design]');assert(!(await p.isVisible('#dock')));
   await p.keyboard.press('Tab');assert(!(await p.isVisible('#rightBank')));await p.keyboard.press('Tab');
-  await p.keyboard.press('Control+k');await p.selectOption('.prefsBody select >> nth=0','ink');await ck('#cancel');
+  await p.keyboard.press('Control+k');await p.getByLabel('界面亮度').selectOption('ink');await ck('#cancel');
   assert.equal(await ev(()=>prefs.theme),'charcoal');
-  await p.keyboard.press('Control+,');await p.selectOption('.prefsBody select >> nth=0','ink');await ck('#accept');
+  await p.keyboard.press('Control+,');await p.getByLabel('界面亮度').selectOption('ink');await ck('#accept');
   assert(await ev(()=>prefs.theme==='ink'&&!dirty));
-  await p.keyboard.press('Control+k');await p.getByRole('button',{name:'数位板',exact:true}).last().click();await p.selectOption('.prefsBody select >> nth=2','off');await ck('#cancel');assert.equal(await ev(()=>tablet.driver),'auto');
+  await p.keyboard.press('Control+k');await p.getByRole('button',{name:'数位板',exact:true}).last().click();await p.getByLabel('输入来源').selectOption('off');await ck('#cancel');assert.equal(await ev(()=>tablet.driver),'auto');
   await p.reload();await p.locator('#galleryQuick').click();assert(await ev(()=>prefs.theme==='ink'&&groupFor('history').place==='left'));
   await ck('#spaceOptions');await p.selectOption('#fields select','reset');await ck('#accept');
   assert.equal(await ev(()=>groupFor('history').place),'right');

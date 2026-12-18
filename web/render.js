@@ -374,7 +374,7 @@ function drawMap(c,w,h,v,svg=false,quality=false,hideUI=false,legendOnly=false,m
   if(svg)out.push('</g></g>');end()
  }
  if(!legendOnly&&doc.page?.north!==false){
-  const inset=atlasDevice.touch&&!hideUI&&!svg&&matchMedia('(orientation:landscape) and (max-width:959.98px) and (max-height:599.98px),(orientation:landscape) and (max-height:420px)').matches?62:0;
+  const inset=atlasDevice.touch&&!hideUI&&!svg&&!atlasDevice.tabletLayout()&&matchMedia('(orientation:landscape) and (max-width:959.98px) and (max-height:599.98px),(orientation:landscape) and (max-height:420px)').matches?62:0;
   const northX=doc.corner==='tr'&&doc.legend&&layers.has('legend')?37:w-37-inset;
   text(northX,28,'N',13,'#1b4250',700);line('M'+northX+' 39l-8 34 8 -8 8 8Z','#244859','#fafafa',.9)
  }

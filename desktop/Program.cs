@@ -242,6 +242,24 @@ sealed class Workspace : Form
         Log($"WinTab native context: {tablet.Connected}");
         Log(await web.ExecuteScriptAsync("JSON.stringify([doc.title,doc.features.length,doc.regions.length,W,H,tablet.driver,penStatus])"));
         var screen=await web.ExecuteScriptAsync("$('gallery').open ? 'library' : 'editor'");
+        if(source!=null)
+        {
+            var tabletCheck=await web.ExecuteScriptAsync("""
+                (()=>{
+                  const mode=atlasDevice.touch,original=doc,history=past;
+                  try{
+                    atlasTouch.setMode(true,false);
+                    const tablet=document.querySelector('.padDock').offsetWidth>0 &&
+                      getComputedStyle(document.querySelector('.padStrip')).flexDirection==='row' &&
+                      document.querySelector('.padTop button.padExtra').offsetWidth>0;
+                    atlasTouch.setMode(false,false);
+                    return tablet && document.querySelector('.toPad').offsetWidth>0 && doc===original && history===past;
+                  }finally{atlasTouch.setMode(mode,false)}
+                })()
+                """);
+            Log("Tablet layout: "+tabletCheck);
+            if(tabletCheck!="true"){Log("Layout check failed");Close();return;}
+        }
         Log("Screen: "+screen);
         if(screen!=(source==null?"\"library\"":"\"editor\"")){Log("Unexpected start screen");Close();return;}
         await using var output=File.Create(Path.Combine(AppContext.BaseDirectory,"check.png"));

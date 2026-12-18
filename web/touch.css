@@ -69,16 +69,16 @@ html.touch{height:100%;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-are
  .touch .padBody{max-height:calc(var(--viewport,100dvh) - 84px - var(--safeT) - var(--safeB))}
 }
 @media(orientation:landscape) and (max-width:959.98px) and (max-height:599.98px),(orientation:landscape) and (max-height:420px){
- html.touch{--padBottom:calc(8px + var(--safeB));--padTop:calc(45px + var(--safeT))}
- .touch .padDock{inset:calc(var(--padTop) + 6px) calc(7px + var(--safeR)) calc(6px + var(--safeB)) auto;transform:none;flex-direction:column;width:56px;padding:3px;border-radius:16px}
- .touch .padDock>button{height:41px}
- .touch .padStrip{flex-direction:column;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
- .touch .padStrip button{flex:0 0 48px;min-width:44px}
- .touch .padRail{gap:0;padding:2px}
- .touch .padRail input[type=range]{height:clamp(44px,calc(var(--viewport,100dvh) - 225px),128px)}
- .touch .padRail button{min-height:35px}
- .touch #scale{right:calc(74px + var(--safeR))!important;left:auto!important}
- .touch .lessonNote{right:calc(73px + var(--safeR))!important}
+ html.touch:where(:not(.tabletLayout)){--padBottom:calc(8px + var(--safeB));--padTop:calc(45px + var(--safeT))}
+ .touch:where(:not(.tabletLayout)) .padDock{inset:calc(var(--padTop) + 6px) calc(7px + var(--safeR)) calc(6px + var(--safeB)) auto;transform:none;flex-direction:column;width:56px;padding:3px;border-radius:16px}
+ .touch:where(:not(.tabletLayout)) .padDock>button{height:41px}
+ .touch:where(:not(.tabletLayout)) .padStrip{flex-direction:column;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+ .touch:where(:not(.tabletLayout)) .padStrip button{flex:0 0 48px;min-width:44px}
+ .touch:where(:not(.tabletLayout)) .padRail{gap:0;padding:2px}
+ .touch:where(:not(.tabletLayout)) .padRail input[type=range]{height:clamp(44px,calc(var(--viewport,100dvh) - 225px),128px)}
+ .touch:where(:not(.tabletLayout)) .padRail button{min-height:35px}
+ .touch:where(:not(.tabletLayout)) #scale{right:calc(74px + var(--safeR))!important;left:auto!important}
+ .touch:where(:not(.tabletLayout)) .lessonNote{right:calc(73px + var(--safeR))!important}
 }
 @media(max-width:362px){.touch .padTop{gap:0}.touch .padTop button{min-width:36px}.padFile span{display:none}.touch .padTools .padAction{font-size:12px;gap:3px}}
 .touch .padRail:has(input:disabled) :is(output,input){display:none}
@@ -86,54 +86,78 @@ html.touch{height:100%;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-are
 .touch .lessonNote button{min-height:34px}
 .touch .padBody h3{background:none;padding:0}
 html:not(.touch) :is(.padTop,.padRail,.padDock,.padFinish,.padSheet,.padVeil){display:none!important}
-header .toPad{flex:none;color:#b8dcff;background:#294159;border-radius:5px;margin-right:5px}
+header .toPad{flex:none;gap:5px;color:#d1d4d7;border-radius:4px;margin-right:5px}
+header .toPad:hover{background:#414141;color:#fff}
+header .toPad svg{width:17px;height:17px}
+@media(max-width:1120px){header .toPad{font-size:0;gap:0;padding:5px}}
+.touch.padFocus :is(.padRail,.padDock){display:none}
 .touch :is(.padPen,.padInfo,.padExtra){display:none}
 .touch .padFile img{flex:none}
 @supports (-webkit-touch-callout:none){
  .touch :is(#brushSettings,.padBody,dialog) :is(input:not([type=range],[type=checkbox],[type=color]),select,textarea){font-size:16px}
  .touch body{-webkit-text-size-adjust:100%}
 }
-@media (min-width:700px) and (min-height:600px),(min-width:960px) and (min-height:540px){
- html.touch{--padTop:calc(60px + var(--safeT));--padBottom:calc(92px + var(--safeB))}
- .touch .padTop{padding-inline:calc(15px + var(--safeL)) calc(15px + var(--safeR));gap:clamp(3px,.6vw,10px);background:#191c21f7}
- .touch .padTop .padFile{flex:0 1 auto;max-width:25%;margin-right:5px}
- .touch .padTop .padExtra,.touch .padRail .padExtra{display:flex;justify-content:center}
- .touch .padTop [data-pad=select]{order:-1}
- .touch .padTop .padFile{order:-3}
- .touch .padTop .padExtra{order:-2}
- .touch .padTop .padInfo{margin-left:auto}
- .touch .padTop .padFile span{max-width:18vw}
- .touch .padTop button.on:not(.padPen){background:transparent;color:#54b5ff}
- .touch .padTop button.on svg{stroke-width:2.4}
- .touch .padTop button,.touch .padRail button{min-height:44px;min-width:44px}
- .touch .padFile img{width:38px;height:38px}
- .touch .padFile span{font-size:16px}
- .touch .padTop .padPen{display:flex;padding:0 13px;background:#ffffff0a;border:1px solid var(--rim);margin-right:8px;font-size:14px}
- .touch .padTop .padPen.on{background:#305579}
- .touch .padTop .padInfo{display:block;font-size:13px;color:#b3cce6;max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .touch .padDock{bottom:calc(16px + var(--safeB));padding:6px;gap:4px;width:min(calc(100% - 16px),870px)}
- .touch .padStrip button{min-height:55px;flex-basis:clamp(47px,6.5vw,52px);font-size:12px}
- .touch .padRail{left:var(--safeL);width:51px;gap:3px;border-radius:0 14px 14px 0;border-left:none;padding-block:10px;background:#20242af7}
- .touch .padRail input[type=range]{display:block;appearance:none;width:42px;height:clamp(76px,calc(24dvh - 58px),212px);background:linear-gradient(#101215,#101215) center / 7px 100% no-repeat;border:0}
- .touch .padRail input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:15px;background:#e2e6eb;border-radius:5px;box-shadow:0 2px 4px #0006}
- .touch .padRail input[type=range]::-moz-range-thumb{width:32px;height:15px;background:#e2e6eb;border-radius:5px}
- .touch .padRail:has(input:disabled) :is(output,input){display:none}
- .touch .padRail [data-pad=sampler]{background:#343a42;margin-block:5px;min-width:37px}
- .touch .padRail [data-pad=sampler].on{background:#275d91}
- .touch .padRail output{font-variant-numeric:tabular-nums}
- .touch .padRail output:first-child::after{content:' px';font-size:10px}
- .touch .padRail output.padExtra{flex-direction:column;align-items:center;line-height:15px}
- .touch .padRail output.padExtra::before{content:'平滑';font-size:10px;color:#b7c3cf}
- .touch .padSheet,.touch #brushSettings,.touch #drawShelf{inset:calc(var(--padTop) + 9px) calc(12px + var(--safeR)) auto auto;width:min(385px,48vw);max-height:calc(var(--viewport,100dvh) - var(--padTop) - var(--safeB) - 25px)}
- .touch .padBody{max-height:none}
- .touch .padFinish{max-width:90vw}
- .touch .lessonMini{left:calc(75px + var(--safeL))}
- .touch .exampleList{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media screen{
+ html.touch:where(.tabletLayout){--padTop:calc(60px + var(--safeT));--padBottom:calc(92px + var(--safeB))}
+ .touch:where(.tabletLayout) .padTop{padding-inline:calc(15px + var(--safeL)) calc(15px + var(--safeR));gap:clamp(3px,.6vw,10px);background:#191c21f7}
+ .touch:where(.tabletLayout) .padTop .padFile{flex:0 1 auto;max-width:25%;margin-right:5px}
+ .touch:where(.tabletLayout) :is(.padTop,.padRail) .padExtra{display:flex;justify-content:center}
+ .touch:where(.tabletLayout) .padTop [data-pad=select]{order:-1}
+ .touch:where(.tabletLayout) .padTop .padFile{order:-3}
+ .touch:where(.tabletLayout) .padTop .padExtra{order:-2}
+ .touch:where(.tabletLayout) .padTop .padInfo{margin-left:auto}
+ .touch:where(.tabletLayout) .padTop .padFile span{max-width:18vw}
+ .touch:where(.tabletLayout) .padTop button.on:not(.padPen){background:transparent;color:#54b5ff}
+ .touch:where(.tabletLayout) .padTop button.on svg{stroke-width:2.4}
+ .touch:where(.tabletLayout) :is(.padTop,.padRail) button{min-height:44px;min-width:44px}
+ .touch:where(.tabletLayout) .padFile img{width:38px;height:38px}
+ .touch:where(.tabletLayout) .padFile span{font-size:16px}
+ .touch:where(.tabletLayout) .padTop .padPen{display:flex;padding:0 13px;background:#ffffff0a;border:1px solid var(--rim);margin-right:8px;font-size:14px}
+ .touch:where(.tabletLayout) .padTop .padPen.on{background:#305579}
+ .touch:where(.tabletLayout) .padTop .padInfo{display:block;font-size:13px;color:#b3cce6;max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .touch:where(.tabletLayout) .padDock{bottom:calc(16px + var(--safeB));padding:6px;gap:4px;width:min(calc(100% - 16px),870px)}
+ .touch:where(.tabletLayout) .padStrip button{min-height:55px;flex-basis:clamp(47px,6.5vw,52px);font-size:12px}
+ .touch:where(.tabletLayout) .padRail{left:var(--safeL);width:51px;gap:3px;border-radius:0 14px 14px 0;border-left:none;padding-block:10px;background:#20242af7}
+ .touch:where(.tabletLayout) .padRail input[type=range]{display:block;appearance:none;width:42px;height:clamp(76px,calc(24dvh - 58px),212px);background:linear-gradient(#101215,#101215) center / 7px 100% no-repeat;border:0}
+ .touch:where(.tabletLayout) .padRail input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:15px;background:#e2e6eb;border-radius:5px;box-shadow:0 2px 4px #0006}
+ .touch:where(.tabletLayout) .padRail input[type=range]::-moz-range-thumb{width:32px;height:15px;background:#e2e6eb;border-radius:5px}
+ .touch:where(.tabletLayout) .padRail:has(input:disabled) :is(output,input){display:none}
+ .touch:where(.tabletLayout) .padRail [data-pad=sampler]{background:#343a42;margin-block:5px;min-width:37px}
+ .touch:where(.tabletLayout) .padRail [data-pad=sampler].on{background:#275d91}
+ .touch:where(.tabletLayout) .padRail output{font-variant-numeric:tabular-nums}
+ .touch:where(.tabletLayout) .padRail output:first-child::after{content:' px';font-size:10px}
+ .touch:where(.tabletLayout) .padRail output.padExtra{flex-direction:column;align-items:center;line-height:15px}
+ .touch:where(.tabletLayout) .padRail output.padExtra::before{content:'平滑';font-size:10px;color:#b7c3cf}
+ .touch:where(.tabletLayout) .padSheet,.touch:where(.tabletLayout) #brushSettings,.touch:where(.tabletLayout) #drawShelf{inset:calc(var(--padTop) + 9px) calc(12px + var(--safeR)) auto auto;width:min(385px,48vw);max-height:calc(var(--viewport,100dvh) - var(--padTop) - var(--safeB) - 25px)}
+ .touch:where(.tabletLayout) .padBody{max-height:none}
+ .touch:where(.tabletLayout) .padFinish{max-width:90vw}
+ .touch:where(.tabletLayout) .lessonMini{left:calc(75px + var(--safeL))}
+ .touch:where(.tabletLayout) .exampleList{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media (min-width:960px) and (min-height:540px) and (max-height:665px),(min-width:700px) and (min-height:600px) and (max-height:665px){
- .touch .padRail{gap:1px;padding-block:6px}
- .touch .padRail input[type=range]{height:clamp(40px,calc(50dvh - 225px),95px)}
- .touch .padRail button{min-height:40px}
+@media (max-height:665px){
+ .touch:where(.tabletLayout) .padRail{gap:1px;padding-block:6px}
+ .touch:where(.tabletLayout) .padRail input[type=range]{height:clamp(40px,calc(50dvh - 225px),95px)}
+ .touch:where(.tabletLayout) .padRail button{min-height:40px}
+}
+/* A short desktop window still uses the horizontal tablet strip. */
+@media(max-height:539.98px){
+ html.touch:where(.tabletLayout){--padTop:50px;--padBottom:72px}
+ .touch:where(.tabletLayout) .padDock{padding:3px;bottom:6px;min-height:52px}
+ .touch:where(.tabletLayout) .padStrip button{min-height:48px}
+ .touch:where(.tabletLayout) .padRail{max-height:calc(var(--viewport,100dvh) - 132px);overflow-y:auto;scrollbar-width:none;gap:0;padding-block:4px}
+ .touch:where(.tabletLayout) .padRail button{min-height:35px}
+ .touch:where(.tabletLayout) .padRail input[type=range]{flex:none;height:clamp(45px,calc(50dvh - 179px),86px)}
+ .touch:where(.tabletLayout) .padRail [data-pad=sampler]{margin-block:1px}
+}
+@media(max-width:719px){
+ .touch:where(.tabletLayout) .padTop{gap:2px;padding-inline:6px}
+ .touch:where(.tabletLayout) .padTop button{min-width:39px;padding:0 4px}
+ .touch:where(.tabletLayout) .padTop .padPen{white-space:nowrap;margin-right:0;padding:0 7px}
+ .touch:where(.tabletLayout) .padTop .padInfo{max-width:60px}
+}
+@media(max-width:550px){
+ .touch:where(.tabletLayout) .padTop .padExtra,.touch:where(.tabletLayout) .padTop .padInfo{display:none}
+ .touch:where(.tabletLayout) .padTop .padFile{margin-right:auto}
 }
 @media screen{
  .touch.padInspect .padSheet{
@@ -162,27 +186,27 @@ header .toPad{flex:none;color:#b8dcff;background:#294159;border-radius:5px;margi
  .touch.padInspect .padVeil{display:none}
 }
 @media (max-width:699.98px),(max-width:959.98px) and (max-height:599.98px),(max-height:539.98px){
- .touch .padTop{background:#191c21f7}
- .touch .padTop button.on:not([data-pad=pile]){color:#61baff;background:transparent}
- .touch .padTop button.on svg{stroke-width:2.3}
- .touch .padRail,.touch .padDock,.touch .padSheet{background:#20242bf7;box-shadow:0 6px 19px #0a172630,0 1px 3px #080c1424}
- .touch .padRail input[type=range]{appearance:none;background:linear-gradient(#101215,#101215) center / 6px 100% no-repeat;border:0}
- .touch .padRail input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:29px;height:14px;background:#e2e6eb;border-radius:5px;box-shadow:0 2px 4px #0006}
- .touch .padHeading button{border-radius:50%;background:#ffffff10;min-width:34px;min-height:34px;padding:0}
- .touch .padGrid .padAction{background:#ffffff0e;border-radius:13px}
- .touch .padSheet:not([hidden]){isolation:isolate}
- .touch.padInspect .padSheet{--inset:calc(9px + var(--safeR));width:min(385px,calc(100vw - var(--safeL) - var(--safeR) - 18px));border-radius:18px}
- .touch.padInspect .padBody{padding-inline:9px}
- .touch.padInspect .padTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
- .touch.padInspect .padTabs button{flex:1 0 40px;min-height:35px}
+ .touch:where(:not(.tabletLayout)) .padTop{background:#191c21f7}
+ .touch:where(:not(.tabletLayout)) .padTop button.on:not([data-pad=pile]){color:#61baff;background:transparent}
+ .touch:where(:not(.tabletLayout)) .padTop button.on svg{stroke-width:2.3}
+ .touch:where(:not(.tabletLayout)) :is(.padRail,.padDock,.padSheet){background:#20242bf7;box-shadow:0 6px 19px #0a172630,0 1px 3px #080c1424}
+ .touch:where(:not(.tabletLayout)) .padRail input[type=range]{appearance:none;background:linear-gradient(#101215,#101215) center / 6px 100% no-repeat;border:0}
+ .touch:where(:not(.tabletLayout)) .padRail input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:29px;height:14px;background:#e2e6eb;border-radius:5px;box-shadow:0 2px 4px #0006}
+ .touch:where(:not(.tabletLayout)) .padHeading button{border-radius:50%;background:#ffffff10;min-width:34px;min-height:34px;padding:0}
+ .touch:where(:not(.tabletLayout)) .padGrid .padAction{background:#ffffff0e;border-radius:13px}
+ .touch:where(:not(.tabletLayout)) .padSheet:not([hidden]){isolation:isolate}
+ .touch:where(:not(.tabletLayout)).padInspect .padSheet{--inset:calc(9px + var(--safeR));width:min(385px,calc(100vw - var(--safeL) - var(--safeR) - 18px));border-radius:18px}
+ .touch:where(:not(.tabletLayout)).padInspect .padBody{padding-inline:9px}
+ .touch:where(:not(.tabletLayout)).padInspect .padTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+ .touch:where(:not(.tabletLayout)).padInspect .padTabs button{flex:1 0 40px;min-height:35px}
 }
 @media (orientation:portrait) and (max-width:699.98px){
- .touch:not(.padInspect) :is(.padSheet,#brushSettings,#drawShelf){
+ .touch:where(:not(.tabletLayout)):not(.padInspect) :is(.padSheet,#brushSettings,#drawShelf){
   inset:auto 8px calc(9px + var(--safeB));width:auto;max-height:calc(var(--viewport,100dvh) - var(--padTop) - var(--safeB) - 18px);border-radius:21px;padding-bottom:6px
  }
- .touch:not(.padInspect) .padBody{padding:10px 12px 9px}
- .touch:not(.padInspect) .padHeading{padding-block:13px 8px;touch-action:none}
- .touch:not(.padInspect) .padHeading::before{content:'';position:absolute;top:6px;left:calc(50% - 17px);width:34px;height:4px;border-radius:3px;background:#ffffff45}
+ .touch:where(:not(.tabletLayout)):not(.padInspect) .padBody{padding:10px 12px 9px}
+ .touch:where(:not(.tabletLayout)):not(.padInspect) .padHeading{padding-block:13px 8px;touch-action:none}
+ .touch:where(:not(.tabletLayout)):not(.padInspect) .padHeading::before{content:'';position:absolute;top:6px;left:calc(50% - 17px);width:34px;height:4px;border-radius:3px;background:#ffffff45}
 }
 @media (max-height:530px){
  .touch.padInspect .padSheet{--inset:calc(9px + var(--safeR));width:min(420px,calc(100vw - var(--safeR) - var(--safeL) - 20px))}

@@ -5,7 +5,7 @@ if(atlasDevice.web&&atlasDevice.apple){
  // Files on iOS may not have a registered type for custom project extensions.
  for(const id of ['choose','heightFile','dataFile'])$(id).removeAttribute('accept')
 }
-if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
+window.atlasTouch=(()=>{
  const top=el('nav','padTop'),dock=el('nav','padDock'),strip=el('div','padStrip'),rail=el('aside','padRail');
  const panel=el('aside','padSheet'),heading=el('div','padHeading'),body=el('div','padBody'),title=el('strong');
  const finishBar=el('div','padFinish'),veil=el('div','padVeil');
@@ -53,7 +53,7 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  icon(heading,'closePad','收起面板',close);veil.onpointerdown=e=>{e.preventDefault();close()};
  let pull=null;
  heading.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||borrowed||e.target.closest('button')||!matchMedia('(orientation:portrait) and (max-width:699.98px)').matches)return;
+  if(!e.isPrimary||borrowed||atlasDevice.tabletLayout()||e.target.closest('button')||!matchMedia('(orientation:portrait) and (max-width:699.98px)').matches)return;
   pull={id:e.pointerId,y:e.clientY};heading.setPointerCapture(e.pointerId)
  });
  heading.addEventListener('pointermove',e=>{
@@ -73,8 +73,10 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  function caption(t){body.append(el('h3','',t))}
  function fileMenu(){
   sheet('地图与文件',()=>{
-   action(body,'作品库',()=>window.atlasGallery.show(),'cards');
-   const grid=row();
+   const navigation=atlasDevice.desktopHost?row():body;
+   action(navigation,'作品库',()=>window.atlasGallery.show(),'cards');
+   if(atlasDevice.desktopHost)action(navigation,'切换到桌面布局',()=>setMode(false),'grid');
+   const grid=atlasDevice.desktopHost?navigation:row();
    for(const [k,t,g] of [['new','新建地图','plus'],['open','打开工程','cards'],['save','保存工程','save'],['export','导出地图','export'],['recover','恢复草稿','undo'],['imageFile','置入参考图','eye']])
     action(grid,t,()=>$(k).click(),g);
    action(grid,'最近文件',recentFiles.show,'history');action(grid,'示例工程',openExample,'grid');
@@ -84,7 +86,7 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
    if(atlasDevice.web&&navigator.share&&navigator.canShare)
     action(body,'分享工程副本…',shareCopy,'export');
    caption('界面设置');
-   if(atlasDevice.web)action(body,'切换到桌面端界面',()=>setMode(false),'grid');
+   if(atlasDevice.canSwitch&&!atlasDevice.desktopHost)action(body,'切换到桌面端界面',()=>setMode(false),'grid');
    field(body,'画布预览图例',!!atlasDevice.legend,'checkbox',v=>{atlasDevice.legend=v;requestPaint()});
    field(body,'仅用笔绘制',penOnly,'checkbox',setPenOnly);
    field(body,'笔压感应',tablet.enabled,'checkbox',v=>{tablet.enabled=v;savePrefs();settings()});
@@ -187,6 +189,11 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  const redo=icon(rail,'redo','重做',()=>{undoDrawing(true);sync()});
  icon(rail,'fit','适合画布',fit);
  const library=icon(dock,'cards','全部工具',toolsMenu);dock.append(strip);
+ // A mouse wheel can reach the same tools as a horizontal swipe in a narrow window.
+ strip.addEventListener('wheel',e=>{
+  if(!atlasDevice.touch||!atlasDevice.tabletLayout()||e.ctrlKey||e.shiftKey||e.deltaX||strip.scrollWidth<=strip.clientWidth)return;
+  e.preventDefault();strip.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1)
+ },{passive:false});
  const keys={land:'陆地',cut:'海洋',river:'河流',lake:'湖泊',ridge:'山脉',road:'道路',region:'政区',biome:'群系',marker:'符号',label:'文字',pan:'平移'};
  const picks={};
  for(const [k,name] of Object.entries(keys)){
@@ -241,17 +248,20 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  });
  const pad=handlers();
  if(!atlasDevice.touch)Object.assign(hud,desktop);
- function setMode(touch){
-  if(!atlasDevice.web||touch===atlasDevice.touch)return;
+ function setMode(touch,persist=true){
+  if(!atlasDevice.canSwitch||touch===atlasDevice.touch)return;
   if(gesture)return toast('请结束当前笔画后切换界面');
   close();stop();sampling=false;atlasDevice.touch=touch;
+  document.documentElement.classList.remove('padFocus');
   Object.assign(hud,touch?pad:desktop);
   document.documentElement.classList.toggle('touch',touch);
-  try{localStorage.setItem('atlas.web.interface',touch?'touch':'desktop')}catch{}
+  if(persist)try{localStorage.setItem(atlasDevice.layoutKey,touch?'touch':'desktop')}catch{toast('布局已切换，未能保存本机偏好')}
   resize();lessonUI?.refreshText();syncCursor();sync();requestPaint();
  }
- if(atlasDevice.web){
-  const toggle=button(document.querySelector('header'),'触控界面',()=>setMode(true),'toPad');
+ if(atlasDevice.canSwitch){
+  const toggle=button(document.querySelector('header'),atlasDevice.desktopHost?'触控布局':'触控界面',()=>setMode(true),'toPad');
+  toggle.title=atlasDevice.desktopHost?'切换到平板触控布局':'切换到触控界面';
+  toggle.prepend(svgIcon('tablet'));
   document.querySelector('.brand').after(toggle);
  }
  // A rapid tap after a freehand stroke may not synthesize a click. Dispatch
@@ -277,15 +287,32 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  }
  window.addEventListener('resize',()=>{if(atlasDevice.touch){stop();resize();sync();anchorPanel()}});
  window.addEventListener('keydown',e=>{
-  if(atlasDevice.touch&&borrowed&&e.key==='Escape'&&!document.querySelector('dialog[open]')){
-   e.preventDefault();e.stopImmediatePropagation();close();layerButton.focus({preventScroll:true})
-  }
+  if(!atlasDevice.touch||document.querySelector('dialog[open]'))return;
+  if(e.key==='F5'&&section)close();
+  if(e.key!=='Escape')return;
+  if(section){
+   const target=borrowed?layerButton:section==='地图与文件'?brand:library;
+   close();target.focus({preventScroll:true})
+  }else if(sampling){sampling=false;sync()}
+  else if(document.documentElement.classList.contains('padFocus'))document.documentElement.classList.remove('padFocus');
+  else return;
+  e.preventDefault();e.stopImmediatePropagation()
  },true);
  window.addEventListener('blur',stop);
  document.addEventListener('visibilitychange',()=>{
   if(atlasDevice.touch&&document.hidden){stop();if(dirty&&pendingAuto){clearTimeout(pendingAuto);pendingAuto=0;writeDraft(snapshot(),nextSave)}}
  });
- sync();return {sync,back,close,setMode}
+ function shortcut(key){
+  if(key==='tab'){
+   close();document.documentElement.classList.toggle('padFocus');return
+  }
+  document.documentElement.classList.remove('padFocus');
+  const kind=key==='f7'?'layers':'inspector';
+  if(section==='面板'&&lastPanel!==kind)showPane(kind);
+  else panels(kind)
+ }
+ top.addEventListener('pointerdown',()=>document.documentElement.classList.remove('padFocus'));
+ sync();return {sync,back,close,setMode,shortcut}
 })();
 
 // Hold a new finger until its intent is known. A second finger cancels a

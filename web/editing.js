@@ -210,6 +210,9 @@ function removeSelected(){
 }
 function extraKeys(e){
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+ if(atlasDevice.touch&&!mod&&!e.altKey&&['f7','f8','tab'].includes(k)){
+  e.preventDefault();if(!e.repeat)window.atlasTouch.shortcut(k);return true
+ }
  if(k==='escape'&&$('menu').hidden&&unzoomPanel()){e.preventDefault();return true}
  if(mod&&e.code==='Space'){e.preventDefault();if(!e.repeat)zoomPanel(document.querySelector('.winGroup:hover'));return true}
  if(e.ctrlKey&&['pageup','pagedown'].includes(k)){e.preventDefault();stepSpace(k==='pageup'?-1:1);return true}

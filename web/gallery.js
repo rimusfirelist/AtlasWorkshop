@@ -53,7 +53,7 @@ window.atlasGallery=(()=>{
   const token=++sequence;
   selectedIds.clear();selecting=false;select.textContent='选择';
   filter='all';search.value='';batch.hidden=true;resume.hidden=!current;
-  root.showModal();root.focus();status('正在读取本机作品…');
+  refreshActions();root.showModal();root.focus();status('正在读取本机作品…');
   if(!startup&&current&&lastSaved!==nextSave&&(dirty||pendingAuto)){
    clearTimeout(pendingAuto);pendingAuto=0;
    saving=writeDraft(snapshot(),nextSave);
@@ -292,12 +292,13 @@ window.atlasGallery=(()=>{
   function option(name,fn){button(parent,name,()=>{d?.close();fn()})}
   option('打开工程…',()=>$('open').click());option('最近文件',recentFiles.show);
   option('恢复草稿',()=>$('recover').click());option('示例工程',openExample);option('使用说明',openGuide);
-  if(atlasDevice.web)option(atlasDevice.touch?'切换到桌面端界面':'切换到触控界面',()=>{
+  const labels=atlasDevice.desktopHost?['切换到触控布局','切换到桌面布局']:['切换到触控界面','切换到桌面端界面'];
+  if(atlasDevice.canSwitch)option(labels[Number(atlasDevice.touch)],()=>{
    window.atlasTouch.setMode(!atlasDevice.touch);
-   const actions=inside('.galleryOther');actions.replaceChildren();secondary(actions)
+   refreshActions()
   })
  }
- secondary(inside('.galleryOther'));
+ function refreshActions(){const actions=inside('.galleryOther');actions.replaceChildren();if(!atlasDevice.touch)secondary(actions)}
  $('galleryMore').onclick=()=>{
   const d=lessonDialog('作品库','galleryOptions');secondary(d,d);d.showModal()
  };
