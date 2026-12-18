@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),path=require('node:path');
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   p.setDefaultTimeout(4500);
-  await p.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href);
+  await p.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href);await p.locator('#galleryQuick').click();
   const ev=fn=>p.evaluate(fn),tool=k=>p.evaluate(k=>choosePreset(k),k);
   const icon=async name=>assert.equal(await ev(()=>hud.dataset.icon),name);
   const key=p.keyboard,mouse=p.mouse,ring=()=>ev(()=>!$('pointer').hidden);
@@ -82,7 +82,7 @@ const {chromium}=require('playwright'),path=require('node:path');
    await p.getByLabel('始终使用精确十字').check();await p.locator('#accept').click();
    await mouse.move(x,y);await icon('precise');assert(!await ring());
    await key.down('Alt');await icon('precise');await p.waitForSelector('.sampleTip:not([hidden])');await key.up('Alt');
-   await p.reload();await mouse.move(x,y);await icon('precise');
+   await p.reload();await p.locator('#galleryQuick').click();await mouse.move(x,y);await icon('precise');
   }
   assert.deepEqual(errors,[]);
   console.log('Cursor hotspots, sampling and snapping passed at '+scale+'x');

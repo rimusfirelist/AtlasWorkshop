@@ -17,7 +17,7 @@ async function desktop(b){
  p.on('request',req=>{if(req.method()!=='GET')errors.push(req.method())});
  p.on('response',res=>{if(res.status()>=400)errors.push(res.url())});
  p.setDefaultTimeout(12000);
- const response=await p.goto(url,{timeout:60000});
+ const response=await p.goto(url,{timeout:60000});await p.locator('#galleryQuick').click();
  if(url.startsWith('https:'))assert.equal(response.status(),200);
  if(await p.evaluate(()=>atlasDevice.web)){
   assert(await p.evaluate(()=>atlasDevice.touch));
@@ -68,7 +68,7 @@ async function android(b){
    abort(){this.parts=[]}
   };
  });
- await p.goto(origin+'/index.html');
+ await p.goto(origin+'/index.html');await p.locator('#galleryQuick').click();
  assert(await p.evaluate(()=>atlasDevice.android&&atlasDevice.touch));
  await draw(p);
  await p.evaluate(()=>{doc.title='三角洲';$('save').click()});

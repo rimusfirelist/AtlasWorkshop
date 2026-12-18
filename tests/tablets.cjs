@@ -14,31 +14,47 @@ async function run(engine,options,name){
    return fs.existsSync(path.join(web,file))?r.fulfill({path:path.join(web,file)}):r.abort();
   });
   p.setDefaultTimeout(engine===webkit?24000:7500);
-  await p.goto(url,{timeout:50000});
+  await p.goto(url,{timeout:50000});await p.locator('#galleryQuick').click();
   const check=fn=>p.evaluate(fn),tap=sel=>options.hasTouch?p.locator(sel).tap():p.locator(sel).click();
   const shot=key=>p.screenshot({path:path.join(out,name+'-'+key+'.png'),scale:'css'});
   assert(await check(()=>atlasDevice.touch&&atlasDevice.web&&!!window.atlasTouch),'Web must default to touch');
   if(engine===webkit)assert(await check(()=>!$('choose').hasAttribute('accept')));
-  const sizes=name==='ipad'?[[1194,834],[834,1194],[510,834]]:name==='iphone'?[[390,844],[844,390]]:name==='android-hd'?[[1280,800],[800,1280],[1024,600]]:[[1440,900]];
+  const sizes=name==='ipad'?[[1194,834],[834,1194],[510,834]]:name==='iphone'?[[390,844],[844,390]]:name==='android-hd'?[[1280,800],[800,1280],[1024,599],[1024,601],[1024,600]]:[[1440,900]];
   await tap('.padFile');await p.locator('.padAction').filter({hasText:'示例工程'}).click();
   await tap('[data-example=coast]');await tap('.lessonHead button');
   for(const [width,height] of sizes){
    await p.setViewportSize({width,height});await p.waitForFunction(x=>W===x,width);
    await tap('.padRail [data-pad=fit]');await tap('.padTop [data-pad=pile]');
    await p.locator('.padTabs button').filter({hasText:'图层'}).click();
-   const wide=width>=1024&&height>=600;
-   await p.waitForFunction(x=>x?W<innerWidth-290:W===innerWidth,wide);
-   assert.equal(await p.locator('.padVeil').isVisible(),!wide);
+   const wide=(width>=700&&height>=600)||(width>=960&&height>=540);
+   await p.waitForFunction(()=>W===innerWidth&&!document.querySelector('.padSheet').getAnimations().length);
+   assert.equal(await p.locator('.padVeil').isVisible(),false);
    const rect=await p.locator('.padSheet').boundingBox();
    assert(rect.x+rect.width<=width+1&&rect.y+rect.height<=height+1);
-   if(wide){
-    await tap('.padRail [data-pad=fit]');
+   {
     const a=await p.locator('#hud').boundingBox();
-    assert(a.x+a.width<=rect.x+1);
+    assert.equal(a.width,width);
+    const dock=await p.locator('.padDock').boundingBox();
+    assert(dock.height<96||dock.width<80,'Dock must leave the middle of the canvas accessible');
+    if(wide)assert(dock.height<96&&dock.y>height*.72,'Tablet must have a horizontal dock');
+    assert(Math.abs(rect.y+rect.height-height*.618)<1);
+    const btn=await p.locator('.padTop [data-pad=pile]').boundingBox();
+    const tip=await check(()=>{const n=$('padPopover');return n.getBoundingClientRect().right-parseFloat(getComputedStyle(n,'::before').right)-8});
+    assert(Math.abs(tip-btn.x-btn.width/2)<2);
+    const layers=p.locator('#layerList');
+    const [pos,overflow]=await layers.evaluate(n=>{n.scrollTop=100;return [n.scrollTop,n.scrollHeight-n.clientHeight]});
+    assert.equal(pos,Math.min(100,overflow));
+    if(height<=900)assert(pos>0,'The full layer list must scroll inside short popovers');
+    await tap('.padTop [data-pad=pile]');await p.locator('.padSheet').waitFor({state:'hidden'});
+    await tap('.padTop [data-pad=pile]');
+    await p.waitForFunction(()=>!document.querySelector('.padSheet').getAnimations().length);
+    assert.equal(await layers.evaluate(n=>n.scrollTop),pos);
+    await layers.evaluate(n=>n.scrollTop=0);
    }
-   await shot(width+'-layers');await tap('.padSheet [data-pad=closePad]');
+   const key=width===1024&&height!==600?width+'x'+height:String(width);
+   await shot(key+'-layers');await tap('.padSheet [data-pad=closePad]');
    await p.waitForFunction(()=>W===innerWidth);await tap('.padRail [data-pad=fit]');
-   await shot(String(width));
+   await shot(key);
   }
   await check(()=>{chooseTool('land')});
   const a=await p.locator('#hud').boundingBox();
@@ -53,7 +69,7 @@ async function run(engine,options,name){
   await tap('.padRail [data-pad=redo]');assert.equal((await state())[0],before[0]);
   if(name==='desktop'){
    await p.keyboard.press('Control+k');await p.getByLabel('网页界面').selectOption('desktop');await tap('#accept');
-   await p.locator('.toPad').waitFor();await p.reload({timeout:50000});await p.locator('.toPad').waitFor();
+   await p.locator('.toPad').waitFor();await p.reload({timeout:50000});await p.locator('#galleryQuick').click();await p.locator('.toPad').waitFor();
    await tap('.toPad');await p.reload({timeout:50000});assert(await check(()=>atlasDevice.touch));
   }
   if(name==='iphone'){

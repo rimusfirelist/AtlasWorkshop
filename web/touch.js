@@ -12,7 +12,21 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  top.setAttribute('aria-label','绘图工具');dock.setAttribute('aria-label','常用画笔');
  panel.hidden=veil.hidden=true;panel.append(heading,body);heading.append(title);
  document.body.append(top,rail,dock,panel,finishBar);document.body.insertBefore(veil,panel);
- let borrowed=null,section='',sampling=false,penOnly=false;
+ let borrowed=null,section='',sampling=false,penOnly=false,lastPanel='regions';
+ const scrollPositions=new Map();
+ function anchorPanel(){
+  if(!borrowed||!atlasDevice.touch)return;
+  const b=layerButton.getBoundingClientRect();
+  panel.style.setProperty('--tipRight',(innerWidth-b.left-b.width/2)+'px')
+ }
+ function releasePane(){
+  if(!borrowed)return;
+  const {n,placeholder,hidden,scroll,kind}=borrowed;
+  scrollPositions.set(kind,scroll.scrollTop);
+  if(placeholder.isConnected&&n.parentNode===body){placeholder.replaceWith(n);n.hidden=hidden}
+  else placeholder.remove();
+  borrowed=null
+ }
  try{penOnly=localStorage.getItem('atelier.penOnly')==='true'}catch{}
  Object.assign(glyphs,{
   sampler:'M16 3a3 3 0 014 4l-4 4-4-4zM9 6l9 9M11 8l-8 9v4h4l8-8',
@@ -24,23 +38,33 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
   const b=iconButton(parent,k,label,run);b.dataset.pad=k;return b
  }
  function close(){
-  if(borrowed){
-   const {n,placeholder,hidden}=borrowed;
-   if(placeholder.isConnected&&n.parentNode===body){placeholder.replaceWith(n);n.hidden=hidden}
-   else placeholder.remove();
-   borrowed=null
-  }
+  releasePane();
+  layerButton.setAttribute('aria-expanded','false');
   body.replaceChildren();panel.hidden=veil.hidden=true;section='';
   document.documentElement.classList.remove('padInspect');
   $('brushSettings').hidden=true;closeShelf()
  }
  function sheet(label,fill){
   const same=section===label;close();if(same)return;
-  section=title.textContent=label;panel.hidden=veil.hidden=false;
+  section=title.textContent=label;panel.setAttribute('aria-label',label);panel.hidden=veil.hidden=false;
   document.documentElement.classList.toggle('padInspect',label==='面板');
   fill();body.scrollTop=0
  }
  icon(heading,'closePad','收起面板',close);veil.onpointerdown=e=>{e.preventDefault();close()};
+ let pull=null;
+ heading.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||borrowed||e.target.closest('button')||!matchMedia('(orientation:portrait) and (max-width:699.98px)').matches)return;
+  pull={id:e.pointerId,y:e.clientY};heading.setPointerCapture(e.pointerId)
+ });
+ heading.addEventListener('pointermove',e=>{
+  if(e.pointerId===pull?.id)panel.style.translate='0 '+Math.max(0,e.clientY-pull.y)+'px'
+ });
+ function releaseSheet(e){
+  if(e.pointerId!==pull?.id)return;
+  const distance=e.clientY-pull.y;pull=null;panel.style.translate='';
+  if(e.type==='pointerup'&&distance>58)close()
+ }
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])heading.addEventListener(k,releaseSheet);
  function action(parent,text,fn,k){
   const b=button(parent,text,()=>{close();fn();sync()},'padAction');
   if(k)b.prepend(svgIcon(k));return b
@@ -49,6 +73,7 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  function caption(t){body.append(el('h3','',t))}
  function fileMenu(){
   sheet('地图与文件',()=>{
+   action(body,'作品库',()=>window.atlasGallery.show(),'cards');
    const grid=row();
    for(const [k,t,g] of [['new','新建地图','plus'],['open','打开工程','cards'],['save','保存工程','save'],['export','导出地图','export'],['recover','恢复草稿','undo'],['imageFile','置入参考图','eye']])
     action(grid,t,()=>$(k).click(),g);
@@ -91,18 +116,29 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
    const grid=row();action(grid,'自定义标注',()=>customBrushDialog(),'biome');action(grid,'符号库',()=>openSymbols(),'marker')
   })
  }
- function panels(kind='regions'){
-  sheet('面板',()=>{
+ function panels(kind=lastPanel){
+  sheet('面板',()=>showPane(kind));
+ }
+ function showPane(kind){
+   releasePane();body.replaceChildren();lastPanel=kind;
+   layerButton.setAttribute('aria-expanded','true');
    const tabs=el('div','padTabs');body.append(tabs);
    const options={regions:'政区',layers:'图层',items:'对象',inspector:'属性',reliefPanel:'高程',networkPanel:'交通',timePanel:'年代',layoutPanel:'排版'};
-   for(const [k,s] of Object.entries(options))button(tabs,s,()=>{close();panels(k)},kind===k?'on':'');
+   title.textContent=options[kind];panel.setAttribute('aria-label',title.textContent);
+   for(const [k,s] of Object.entries(options)){
+    const b=button(tabs,s,()=>{if(kind!==k)showPane(k)},kind===k?'on':'');
+    b.setAttribute('aria-pressed',String(kind===k))
+   }
    if(kind==='regions'&&scope)action(body,'返回世界',()=>enter(''),'fit');
    const n=paneNodes[kind],placeholder=document.createComment('desktop pane');
-   borrowed={n,placeholder,hidden:n.hidden};n.replaceWith(placeholder);body.append(n);n.hidden=false;
+   const scroll=recordPairs[kind]?$(recordPairs[kind][1]):n;
+   borrowed={n,placeholder,hidden:n.hidden,scroll,kind};n.replaceWith(placeholder);body.append(n);n.hidden=false;
    if(recordPairs[kind]){const [input,list]=recordPairs[kind];fillPane(kind,$(list),$(input).value.trim())}
    else if(kind==='inspector')properties();
-   else updateSpecialPanel(kind)
-  })
+   else updateSpecialPanel(kind);
+   const current=tabs.querySelector('.on');
+   tabs.scrollLeft=current.offsetLeft-(tabs.clientWidth-current.offsetWidth)/2;
+   body.scrollTop=0;scroll.scrollTop=scrollPositions.get(kind)||0;anchorPanel()
  }
  function pickTip(k){
   sampling=false;
@@ -132,7 +168,10 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
  const brush=icon(top,'land','画笔',()=>{if(isBrush())toolsMenu();else{sampling=false;useBrush();sync()}});
  const erase=icon(top,'eraser','橡皮',()=>{if(tool==='eraser')adjust();else pickTip('eraser')});
  const pipette=icon(top,'sampler','取样',()=>{sampling=!sampling;sync();if(sampling)toast('点按地图取样')});
- icon(top,'pile','政区与图层',()=>panels());icon(top,'export','保存与导出',fileMenu);
+ const layerButton=icon(top,'pile','政区与图层',()=>panels());
+ layerButton.setAttribute('aria-expanded','false');layerButton.setAttribute('aria-controls','padPopover');
+ panel.id='padPopover';
+ icon(top,'export','保存与导出',fileMenu);
  const sizeText=el('output'),size=el('input');size.type='range';size.min=1;size.max=220;size.setAttribute('aria-label','调节笔径');
  rail.append(sizeText,size);
  size.oninput=()=>{$('diam').value=size.value;$('diam').oninput();sync()};
@@ -180,8 +219,9 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
   if(atlasDevice.android)window.AtlasFiles.setDirty(dirty)
  }
  const back=()=>{
-  const d=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+  const d=Array.from(document.querySelectorAll('dialog[open]:not(#gallery)')).at(-1);
   if(d){d.close();return true}
+  if($('gallery')?.open)return window.atlasGallery.back();
   if(section||!$('brushSettings').hidden||!$('drawShelf').hidden){close();return true}
   if(sampling){sampling=false;sync();return true}
   if(vertices.length){cancelPoints();sync();return true}
@@ -235,7 +275,12 @@ if(atlasDevice.touch||atlasDevice.web)window.atlasTouch=(()=>{
    }
   },true)
  }
- window.addEventListener('resize',()=>{if(atlasDevice.touch){stop();resize();sync()}});
+ window.addEventListener('resize',()=>{if(atlasDevice.touch){stop();resize();sync();anchorPanel()}});
+ window.addEventListener('keydown',e=>{
+  if(atlasDevice.touch&&borrowed&&e.key==='Escape'&&!document.querySelector('dialog[open]')){
+   e.preventDefault();e.stopImmediatePropagation();close();layerButton.focus({preventScroll:true})
+  }
+ },true);
  window.addEventListener('blur',stop);
  document.addEventListener('visibilitychange',()=>{
   if(atlasDevice.touch&&document.hidden){stop();if(dirty&&pendingAuto){clearTimeout(pendingAuto);pendingAuto=0;writeDraft(snapshot(),nextSave)}}

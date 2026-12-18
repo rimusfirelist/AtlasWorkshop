@@ -69,7 +69,7 @@ sealed class Workspace : Form
         verify=args.Contains("--verify");
         paintWorkspace=args.Contains("--paint");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));
-        if(source==null)
+        if(source==null&&paintWorkspace)
         {
             var start=Path.Combine(AppContext.BaseDirectory,"startup.txt");
             if(File.Exists(start))
@@ -165,7 +165,7 @@ sealed class Workspace : Form
             core.PermissionRequested+=(_,a)=>a.State=CoreWebView2PermissionState.Deny;
             core.DownloadStarting+=(_,a)=>{
                 var ext=Path.GetExtension(a.ResultFilePath).ToLowerInvariant();
-                if(ext is not (".svg" or ".png" or ".geojson" or ".asc" or ".csv" or ".json"))a.Cancel=true;
+                if(ext is not (".atlas" or ".svg" or ".png" or ".geojson" or ".asc" or ".csv" or ".json"))a.Cancel=true;
                 else
                 {
                     using var picker=new SaveFileDialog{FileName=Path.GetFileName(a.ResultFilePath),OverwritePrompt=true};
@@ -241,6 +241,9 @@ sealed class Workspace : Form
         await Task.Delay(1200);
         Log($"WinTab native context: {tablet.Connected}");
         Log(await web.ExecuteScriptAsync("JSON.stringify([doc.title,doc.features.length,doc.regions.length,W,H,tablet.driver,penStatus])"));
+        var screen=await web.ExecuteScriptAsync("$('gallery').open ? 'library' : 'editor'");
+        Log("Screen: "+screen);
+        if(screen!=(source==null?"\"library\"":"\"editor\"")){Log("Unexpected start screen");Close();return;}
         await using var output=File.Create(Path.Combine(AppContext.BaseDirectory,"check.png"));
         await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,output);
         Log("OK");Close();

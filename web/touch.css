@@ -1,15 +1,15 @@
 .brand img{display:block;margin-right:8px}
-html.touch{height:100%;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px);--pad:#20242bf5;--rim:#ffffff19;--padTop:calc(52px + var(--safeT));--padBottom:calc(76px + var(--safeB))}
-.touch body{font-family:system-ui,"Microsoft YaHei UI",sans-serif;min-width:0;min-height:0;overflow:hidden;height:100dvh;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;background:#16191e}
+html.touch{height:100%;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px);--padSurface:#20242bf5;--rim:#ffffff19;--padTop:calc(52px + var(--safeT));--padBottom:calc(76px + var(--safeB))}
+.touch body{font-family:system-ui,"Microsoft YaHei UI",sans-serif;min-width:0;min-height:0;overflow:hidden;height:var(--viewport,100dvh);overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;background:#16191e}
 .touch :is(body>header,#options,#drawBar,#rail,.bank,#leftGrip,#sideGrip,#crumbs,#floatBank,body>footer,#companion,#splitView,#helpTip){display:none!important}
-.touch body>main{position:absolute;inset:var(--padTop) var(--panelSpace,0px) 0 0;height:calc(100dvh - var(--padTop));overflow:hidden}
+.touch body>main{position:absolute;inset:var(--padTop) 0 0;height:calc(var(--viewport,100dvh) - var(--padTop));overflow:hidden}
 .touch #stagePair,.touch #stage{flex:1;min-width:0;min-height:0}
 .touch #middle{width:100%;min-height:0}
 .touch #notice{top:14px;bottom:auto;max-width:78vw;white-space:normal;text-align:center;pointer-events:none;line-height:1.55}
 .touch #scale{bottom:var(--padBottom)}
 .touch #hud{touch-action:none;cursor:crosshair}
 .touch button{touch-action:manipulation}
-.touch body>:where(.padTop,.padRail,.padDock,.padFinish,.padSheet,#brushSettings,#drawShelf){position:fixed;z-index:58;display:flex;align-items:center;background:var(--pad);color:#ecf1f7;box-shadow:0 4px 12px #080c1426,0 1px 3px #1113;border:1px solid var(--rim);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.touch body>:where(.padTop,.padRail,.padDock,.padFinish,.padSheet,#brushSettings,#drawShelf){position:fixed;z-index:58;display:flex;align-items:center;background:var(--padSurface);color:#ecf1f7;box-shadow:0 4px 12px #080c1426,0 1px 3px #1113;border:1px solid var(--rim);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .touch :is(.padTop,.padRail,.padDock,.padFinish,.padSheet) button{min-width:40px;min-height:40px;border-radius:11px;gap:3px}
 .touch :is(.padTop,.padRail,.padDock,.padSheet) button.on{background:#305579;color:#a3d6ff}
 .touch :is(.padTop,.padRail,.padDock,.padAction) svg{width:22px;height:22px;stroke-width:1.8}
@@ -31,7 +31,7 @@ html.touch{height:100%;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-are
 .touch .padFinish button{min-height:38px;min-width:48px;padding:4px 10px}
 .padTag{font-size:12px;color:#daebfb}
 .padVeil{position:fixed;inset:0;z-index:73;background:#040d1829;touch-action:none}
-.touch .padSheet,.touch #brushSettings,.touch #drawShelf{position:fixed;z-index:79;display:block;inset:auto 0 0;max-height:calc(100dvh - var(--safeT) - 14px);width:100%;padding:0 14px calc(14px + var(--safeB));border-radius:23px 23px 0 0;overflow:auto;overscroll-behavior:contain;background:#22262d;font-size:14px}
+.touch .padSheet,.touch #brushSettings,.touch #drawShelf{position:fixed;z-index:79;display:block;inset:auto 0 0;max-height:calc(var(--viewport,100dvh) - var(--safeT) - 14px);width:100%;padding:0 14px calc(14px + var(--safeB));border-radius:23px 23px 0 0;overflow:auto;overscroll-behavior:contain;background:#22262d;font-size:14px}
 .touch .padSheet{padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:stretch}
 .padHeading{display:flex;align-items:center;justify-content:space-between;padding:9px 12px 8px 18px;border-bottom:1px solid var(--rim);font-size:16px}
 .padBody{padding:10px 14px calc(16px + var(--safeB));overflow:auto;min-height:0;max-height:70dvh}
@@ -52,8 +52,8 @@ html.touch{height:100%;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-are
 .touch :is(#brushSettings,#drawShelf,dialog) button{min-height:38px}
 .touch :is(#brushSettings,.padBody,dialog) :is(input:not([type=range],[type=checkbox],[type=color]),select){min-height:36px;max-width:100%;min-width:0;font-size:14px}
 .touch :is(dialog,#brushSettings,.padBody) .row{min-height:40px}
-.touch dialog{max-width:calc(100vw - 18px);max-height:calc(100dvh - 20px - var(--safeT) - var(--safeB));border-radius:17px}
-.touch #fields{max-height:calc(100dvh - 148px - var(--safeT) - var(--safeB));padding:12px}
+.touch dialog{max-width:calc(100vw - 18px);max-height:calc(var(--viewport,100dvh) - 20px - var(--safeT) - var(--safeB));border-radius:17px}
+.touch #fields{max-height:calc(var(--viewport,100dvh) - 148px - var(--safeT) - var(--safeB));padding:12px}
 .touch #fields .row>span{min-width:72px}
 .touch .exampleList{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 10px}
 .touch .exampleCard{grid-template-columns:1fr}
@@ -65,17 +65,17 @@ html.touch{height:100%;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-are
 .touch #timeline{position:fixed;bottom:var(--padBottom);max-width:99vw;overflow-x:auto}
 .touch #dock{z-index:60;position:relative}
 @media(orientation:landscape),(min-width:740px){
- .touch .padSheet,.touch #brushSettings,.touch #drawShelf{inset:calc(7px + var(--safeT)) calc(7px + var(--safeR)) auto auto;width:min(392px,76vw);max-height:calc(100dvh - 15px - var(--safeT) - var(--safeB));border-radius:19px}
- .touch .padBody{max-height:calc(100dvh - 84px - var(--safeT) - var(--safeB))}
+ .touch .padSheet,.touch #brushSettings,.touch #drawShelf{inset:calc(7px + var(--safeT)) calc(7px + var(--safeR)) auto auto;width:min(392px,76vw);max-height:calc(var(--viewport,100dvh) - 15px - var(--safeT) - var(--safeB));border-radius:19px}
+ .touch .padBody{max-height:calc(var(--viewport,100dvh) - 84px - var(--safeT) - var(--safeB))}
 }
-@media(orientation:landscape) and (max-height:600px){
+@media(orientation:landscape) and (max-width:959.98px) and (max-height:599.98px),(orientation:landscape) and (max-height:420px){
  html.touch{--padBottom:calc(8px + var(--safeB));--padTop:calc(45px + var(--safeT))}
  .touch .padDock{inset:calc(var(--padTop) + 6px) calc(7px + var(--safeR)) calc(6px + var(--safeB)) auto;transform:none;flex-direction:column;width:56px;padding:3px;border-radius:16px}
  .touch .padDock>button{height:41px}
  .touch .padStrip{flex-direction:column;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
  .touch .padStrip button{flex:0 0 48px;min-width:44px}
  .touch .padRail{gap:0;padding:2px}
- .touch .padRail input[type=range]{height:clamp(44px,calc(100dvh - 225px),128px)}
+ .touch .padRail input[type=range]{height:clamp(44px,calc(var(--viewport,100dvh) - 225px),128px)}
  .touch .padRail button{min-height:35px}
  .touch #scale{right:calc(74px + var(--safeR))!important;left:auto!important}
  .touch .lessonNote{right:calc(73px + var(--safeR))!important}
@@ -93,7 +93,7 @@ header .toPad{flex:none;color:#b8dcff;background:#294159;border-radius:5px;margi
  .touch :is(#brushSettings,.padBody,dialog) :is(input:not([type=range],[type=checkbox],[type=color]),select,textarea){font-size:16px}
  .touch body{-webkit-text-size-adjust:100%}
 }
-@media (min-width:700px) and (min-height:600px){
+@media (min-width:700px) and (min-height:600px),(min-width:960px) and (min-height:540px){
  html.touch{--padTop:calc(60px + var(--safeT));--padBottom:calc(92px + var(--safeB))}
  .touch .padTop{padding-inline:calc(15px + var(--safeL)) calc(15px + var(--safeR));gap:clamp(3px,.6vw,10px);background:#191c21f7}
  .touch .padTop .padFile{flex:0 1 auto;max-width:25%;margin-right:5px}
@@ -111,7 +111,7 @@ header .toPad{flex:none;color:#b8dcff;background:#294159;border-radius:5px;margi
  .touch .padTop .padPen{display:flex;padding:0 13px;background:#ffffff0a;border:1px solid var(--rim);margin-right:8px;font-size:14px}
  .touch .padTop .padPen.on{background:#305579}
  .touch .padTop .padInfo{display:block;font-size:13px;color:#b3cce6;max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .touch .padDock{left:calc((100% - var(--panelSpace,0px))/2);bottom:calc(16px + var(--safeB));padding:6px;gap:4px;width:min(calc(100% - var(--panelSpace,0px) - 16px),870px)}
+ .touch .padDock{bottom:calc(16px + var(--safeB));padding:6px;gap:4px;width:min(calc(100% - 16px),870px)}
  .touch .padStrip button{min-height:55px;flex-basis:clamp(47px,6.5vw,52px);font-size:12px}
  .touch .padRail{left:var(--safeL);width:51px;gap:3px;border-radius:0 14px 14px 0;border-left:none;padding-block:10px;background:#20242af7}
  .touch .padRail input[type=range]{display:block;appearance:none;width:42px;height:clamp(76px,calc(24dvh - 58px),212px);background:linear-gradient(#101215,#101215) center / 7px 100% no-repeat;border:0}
@@ -124,26 +124,87 @@ header .toPad{flex:none;color:#b8dcff;background:#294159;border-radius:5px;margi
  .touch .padRail output:first-child::after{content:' px';font-size:10px}
  .touch .padRail output.padExtra{flex-direction:column;align-items:center;line-height:15px}
  .touch .padRail output.padExtra::before{content:'平滑';font-size:10px;color:#b7c3cf}
- .touch .padSheet,.touch #brushSettings,.touch #drawShelf{inset:calc(var(--padTop) + 9px) calc(12px + var(--safeR)) auto auto;width:min(385px,48vw);max-height:calc(100dvh - var(--padTop) - var(--safeB) - 25px)}
+ .touch .padSheet,.touch #brushSettings,.touch #drawShelf{inset:calc(var(--padTop) + 9px) calc(12px + var(--safeR)) auto auto;width:min(385px,48vw);max-height:calc(var(--viewport,100dvh) - var(--padTop) - var(--safeB) - 25px)}
  .touch .padBody{max-height:none}
- .touch .padFinish{left:calc((100% - var(--panelSpace,0px))/2)}
+ .touch .padFinish{max-width:90vw}
  .touch .lessonMini{left:calc(75px + var(--safeL))}
  .touch .exampleList{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media (min-width:1024px) and (min-height:600px){
- html.touch.padInspect{--panelSpace:calc(clamp(304px,28vw,382px) + var(--safeR))}
- .touch.padInspect .padSheet{inset:var(--padTop) 0 0 auto;max-height:none;width:var(--panelSpace);border-radius:0;padding-right:var(--safeR)}
- .touch.padInspect .padBody{flex:1;display:flex;flex-direction:column}
- .touch.padInspect .padBody>.paneUnit{flex:1;max-height:none}
+@media (min-width:960px) and (min-height:540px) and (max-height:665px),(min-width:700px) and (min-height:600px) and (max-height:665px){
+ .touch .padRail{gap:1px;padding-block:6px}
+ .touch .padRail input[type=range]{height:clamp(40px,calc(50dvh - 225px),95px)}
+ .touch .padRail button{min-height:40px}
+}
+@media screen{
+ .touch.padInspect .padSheet{
+  --inset:calc(12px + var(--safeR));--tip:calc(var(--tipRight,88px) - var(--inset));
+  inset:calc(var(--padTop) + 10px) var(--inset) auto auto;
+  width:min(396px,calc(100vw - var(--safeL) - var(--safeR) - 24px));height:calc(var(--viewport,100dvh) * .618 - var(--padTop) - 10px);
+  overflow:visible;border-radius:20px;background:#20242bf9;
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  box-shadow:0 9px 30px #0a172635,0 2px 6px #080c1426;
+  transform-origin:calc(100% - var(--tip)) top
+ }
+ .touch.padInspect .padSheet::before{content:"";position:absolute;top:-9px;right:calc(var(--tip) - 7px);width:14px;height:10px;background:#272d33;clip-path:polygon(0 100%,42% 8%,50% 4%,58% 8%,100% 100%)}
+ .touch.padInspect .padHeading{flex:none;height:49px;border:0;padding:7px 12px 5px 17px;font-size:18px}
+ .touch.padInspect .padHeading button{border-radius:50%;background:#ffffff12;min-width:32px;min-height:32px;padding:0}
+ .touch.padInspect .padBody{flex:1;display:flex;flex-direction:column;overflow:hidden;padding:0 12px 10px}
+ .touch.padInspect .padBody>.paneUnit{flex:1;max-height:none;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+ .touch.padInspect .padBody>.records{overflow:hidden}
+ .touch.padInspect .padTabs{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;background:#1014198a;border-radius:12px;flex:none;padding:3px;margin:2px 0 7px}
+ .touch.padInspect .padTabs button{min-width:0;min-height:34px;font-size:13px;border-radius:9px;padding:0}
+ .touch.padInspect .padTabs button.on{background:#495563;color:white;box-shadow:0 1px 4px #0004}
+ .touch.padInspect .paneSearch{flex:none;border-radius:10px;border-color:transparent;background:#ffffff0c;margin:0 0 4px;padding:0 10px}
+ .touch.padInspect .recordList{min-height:0;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+ .touch.padInspect .recordList .item{border-bottom-color:#ffffff10}
+ .touch.padInspect .addrow{background:transparent;border-color:#ffffff18;padding:0}
+ .touch.padInspect .padTop [data-pad=pile]{background:#305579;color:#a3d6ff}
  .touch.padInspect .padVeil{display:none}
- .touch.padInspect .padStrip button{flex-basis:49px}
+}
+@media (max-width:699.98px),(max-width:959.98px) and (max-height:599.98px),(max-height:539.98px){
+ .touch .padTop{background:#191c21f7}
+ .touch .padTop button.on:not([data-pad=pile]){color:#61baff;background:transparent}
+ .touch .padTop button.on svg{stroke-width:2.3}
+ .touch .padRail,.touch .padDock,.touch .padSheet{background:#20242bf7;box-shadow:0 6px 19px #0a172630,0 1px 3px #080c1424}
+ .touch .padRail input[type=range]{appearance:none;background:linear-gradient(#101215,#101215) center / 6px 100% no-repeat;border:0}
+ .touch .padRail input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:29px;height:14px;background:#e2e6eb;border-radius:5px;box-shadow:0 2px 4px #0006}
+ .touch .padHeading button{border-radius:50%;background:#ffffff10;min-width:34px;min-height:34px;padding:0}
+ .touch .padGrid .padAction{background:#ffffff0e;border-radius:13px}
+ .touch .padSheet:not([hidden]){isolation:isolate}
+ .touch.padInspect .padSheet{--inset:calc(9px + var(--safeR));width:min(385px,calc(100vw - var(--safeL) - var(--safeR) - 18px));border-radius:18px}
+ .touch.padInspect .padBody{padding-inline:9px}
+ .touch.padInspect .padTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+ .touch.padInspect .padTabs button{flex:1 0 40px;min-height:35px}
+}
+@media (orientation:portrait) and (max-width:699.98px){
+ .touch:not(.padInspect) :is(.padSheet,#brushSettings,#drawShelf){
+  inset:auto 8px calc(9px + var(--safeB));width:auto;max-height:calc(var(--viewport,100dvh) - var(--padTop) - var(--safeB) - 18px);border-radius:21px;padding-bottom:6px
+ }
+ .touch:not(.padInspect) .padBody{padding:10px 12px 9px}
+ .touch:not(.padInspect) .padHeading{padding-block:13px 8px;touch-action:none}
+ .touch:not(.padInspect) .padHeading::before{content:'';position:absolute;top:6px;left:calc(50% - 17px);width:34px;height:4px;border-radius:3px;background:#ffffff45}
+}
+@media (max-height:530px){
+ .touch.padInspect .padSheet{--inset:calc(9px + var(--safeR));width:min(420px,calc(100vw - var(--safeR) - var(--safeL) - 20px))}
+ .touch.padInspect .padHeading{position:absolute;top:6px;right:8px;padding:0;height:34px;z-index:1}
+ .touch.padInspect .padHeading strong{display:none}
+ .touch.padInspect .padTabs{margin:5px 39px 4px 0;padding:2px;flex-shrink:0}
+ .touch.padInspect .padTabs button{min-height:31px}
+ .touch.padInspect .padBody{padding-bottom:5px}
+ .touch.padInspect :is(.paneSearch,.addrow){min-height:30px}
+ .touch.padInspect .padBody .paneSearch input:not([type=range],[type=checkbox],[type=color]){min-height:29px}
+ .touch.padInspect .padBody .addrow button{min-height:32px}
+ .touch.padInspect .padBody>.records{overflow-y:auto}
+ .touch.padInspect .records .recordList{min-height:46px}
 }
 @media (prefers-reduced-motion:no-preference){
  @keyframes atlasReveal{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
  @keyframes atlasSheet{from{opacity:.25;translate:0 13px}to{opacity:1;translate:0 0}}
  @keyframes atlasShade{from{opacity:0}to{opacity:1}}
+ @keyframes atlasPopover{from{opacity:.25;transform:translateY(-8px) scale(.93)}to{opacity:1;transform:none}}
  :is(dialog[open],#menu:not([hidden]),#drawShelf:not([hidden]),#brushSettings:not([hidden]),.lessonNote:not([hidden])){animation:atlasReveal 115ms cubic-bezier(.2,.7,.3,1)}
  .touch .padSheet:not([hidden]),.touch .padFinish:not([hidden]){animation:atlasSheet 155ms cubic-bezier(.16,.75,.22,1)}
+ .touch.padInspect .padSheet:not([hidden]){animation:atlasPopover 180ms cubic-bezier(.16,.8,.22,1)}
  .touch .padVeil:not([hidden]),dialog[open]::backdrop{animation:atlasShade 125ms ease-out}
  :is(.padTop,.padRail,.padDock,.padBody,#rail,#menus,.tabs,#spaces,#brushSettings) button{transition:background-color 95ms,color 95ms}
  .touch :is(.padTop,.padRail,.padDock) button:active{background-color:#496e9280}

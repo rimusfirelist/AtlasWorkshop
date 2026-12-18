@@ -48,7 +48,7 @@ const reg=k=>doc.regions.find(r=>r.id===k),feature=k=>doc.features.find(f=>f.id=
 const child=k=>doc.regions.filter(r=>r.parent===k);
 function chain(k){let a=[],r=reg(k);while(r&&!a.includes(r)){a.unshift(r);r=reg(r.parent)}return a}
 function currentRegions(){return child(scope).filter(r=>!r.hide)}
-function toast(t,ms=3000){$('notice').textContent=t;clearTimeout(toastId);toastId=setTimeout(()=>$('notice').textContent='',ms)}
+function toast(t,ms=3000){if($('gallery')?.open)window.atlasGallery?.status(t);$('notice').textContent=t;clearTimeout(toastId);toastId=setTimeout(()=>$('notice').textContent='',ms)}
 function world(x,y){return pt(view.x+(x-W/2)/view.s,view.y+(y-H/2)/view.s)}
 function screen(x,y){return [(x-view.x)*view.s+W/2,(y-view.y)*view.s+H/2]}
 function around(b,pad=1.15){return [...center(b),Math.max(2,b[2]-b[0])*pad,Math.max(2,b[3]-b[1])*pad]}

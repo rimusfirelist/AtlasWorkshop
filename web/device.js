@@ -10,5 +10,13 @@ const atlasDevice=(()=>{
  if(web)try{desktop=localStorage.getItem('atlas.web.interface')==='desktop'}catch{}
  const touch=android||query.get('touch')==='1'||(query.get('touch')!=='0'&&(web?!desktop:mobile));
  document.documentElement.classList.toggle('touch',touch);
+ function measure(){
+  const vp=window.visualViewport;
+  const height=vp&&Math.abs(vp.scale-1)<.01?vp.height:innerHeight;
+  document.documentElement.style.setProperty('--viewport',height+'px')
+ }
+ measure();
+ window.addEventListener('resize',measure);
+ window.visualViewport?.addEventListener('resize',measure);
  return {touch,android,web,apple};
 })();

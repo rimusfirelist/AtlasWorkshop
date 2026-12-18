@@ -25,7 +25,8 @@ app.on('browser-window-created',(_,w)=>{
     throw Error('Check failed: '+code);
    };
    assert(await js("!!window.atlasMac&&!atlasDevice.touch&&!window.require&&typeof process==='undefined'&&W>0"));
-   await js("change({title:'群岛'},'测试');$('save').click();true");
+   await wait("!!$('galleryQuick')&&$('gallery').open");
+   await js("$('galleryQuick').click();change({title:'群岛'},'测试');$('save').click();true");
    await wait('!dirty');
    assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).title,'群岛');
    await js('recentFiles.show();true');

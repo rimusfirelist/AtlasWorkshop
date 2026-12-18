@@ -16,7 +16,7 @@ const pageUrl='https://workshop.invalid/index.html';
    return /^\/(guide\/)?[a-z0-9_.-]+$/i.test(name)
     ?route.fulfill({path:path.join(__dirname,'../web',name)}):route.abort()
   });
-  await p.goto(pageUrl);
+  await p.goto(pageUrl);await p.locator('#galleryQuick').click();
   const history=()=>p.keyboard.press('Control+Shift+o');
   const rows=p.locator('dialog[open] .recentPick');
   await p.locator('#menus button').filter({hasText:'文件'}).click();
@@ -35,7 +35,7 @@ const pageUrl='https://workshop.invalid/index.html';
   });
   await history();await rows.first().waitFor();
   assert.equal(await rows.count(),1);await p.keyboard.press('Escape');
-  await p.reload();await history();await rows.first().click();
+  await p.reload();await p.locator('#galleryQuick').click();await history();await rows.first().click();
   await p.waitForFunction(()=>doc.title==='文件更新后的地图');
   await p.evaluate(async()=>{
    const root=await navigator.storage.getDirectory();
@@ -72,7 +72,7 @@ const pageUrl='https://workshop.invalid/index.html';
    bridge.postMessageWithAdditionalObjects=(m,[file])=>sent.push({...m,file:file.name});
    window.chrome??={};Object.defineProperty(window.chrome,'webview',{value:bridge})
   });
-  await p.reload();
+  await p.reload();await p.locator('#galleryQuick').click();
   await p.evaluate(async()=>{
    await openFile(new File([JSON.stringify(snapshot())],'河湾.atlas'));
    await openFile(new File(['{}'],'损坏.atlas'));

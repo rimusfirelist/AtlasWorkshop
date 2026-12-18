@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),path
  require('node:fs').mkdirSync('dist',{recursive:true});
  const p=await b.newPage({viewport:{width:1430,height:920},offline:true}),errors=[];
  p.on('pageerror',e=>{console.log(e);errors.push(e.message)});p.setDefaultTimeout(7000);
- await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);
+ await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
  const ev=f=>p.evaluate(f),btn=name=>p.getByRole('button',{name,exact:true}).first().click();
  const tests=await ev(()=>{
   let d={nx:6,ny:6,x:-7,y:-6,cell:2,z:Array.from({length:36},(_,i)=>16-Math.floor(i/6)-i%6)};

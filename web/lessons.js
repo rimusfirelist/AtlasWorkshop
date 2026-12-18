@@ -52,6 +52,12 @@ function openGuide(){
  frame.title='Atlas Workshop 图文使用说明';frame.src='guide/index.html';
  d.append(frame);d.showModal()
 }
+function startExample(key){
+ guard(()=>{
+  loadProject(lessonMap(key));loadWorkspace(tutorials[key].space);resize();fit();
+  if(key==='coast')choosePreset('land')
+ })
+}
 function openExample(){
  const d=lessonDialog('打开示例工程','examplesWindow');
  const list=el('div','exampleList');
@@ -59,10 +65,7 @@ function openExample(){
  for(const [key,s] of Object.entries(tutorials)){
   const b=button(list,'',()=>{
    d.close();
-   guard(()=>{
-    loadProject(lessonMap(key));loadWorkspace(s.space);resize();fit();
-    if(key==='coast')choosePreset('land')
-   })
+   startExample(key)
   },'exampleCard');
   b.dataset.example=key;
   const img=el('img');img.alt='';img.src='guide/'+key+'.webp';

@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
   const p=await b.newPage({viewport:{width:1450,height:940},offline:true});
   const errors=[];
   p.setDefaultTimeout(6000);p.on('pageerror',e=>errors.push(String(e)));
-  await p.goto(pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);
+  await p.goto(pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
   const ev=fn=>p.evaluate(fn),ck=s=>p.locator(s).first().click(),tool=k=>ck('[data-tool="'+k+'"]');
   const test=await ev(()=>{
    const rectangle=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d]]];

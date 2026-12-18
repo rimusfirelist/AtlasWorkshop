@@ -8,7 +8,7 @@ fs.mkdirSync(out,{recursive:true});
  const p=await b.newPage({offline:true,viewport:{width:1480,height:910}}),errors=[];
  p.setDefaultTimeout(4000);
  p.on('pageerror',e=>{errors.push(e.message);console.error(e)});
- await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);
+ await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
  const ev=fn=>p.evaluate(fn),ck=s=>p.locator(s).first().click(),tool=k=>ck('[data-tool="'+k+'"]');
  const shot=async name=>{await p.waitForTimeout(140);await p.screenshot({path:path.join(out,name+'.png')})};
  await ev(()=>{

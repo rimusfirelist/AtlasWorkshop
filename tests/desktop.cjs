@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  const wait=n=>p.waitForTimeout(n);
- await p.goto(pathToFileURL(path.join(__dirname,'../web/index.html')).href);
+ await p.goto(pathToFileURL(path.join(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
  p.setDefaultTimeout(4500);
 const hi=async k=>p.click('[data-tool="'+k+'"]'),field=async(t,v)=>{let input=p.locator('#fields .row').filter({hasText:t}).locator('input').first();await input.fill(v)};
 let r=await p.locator('#hud').boundingBox();

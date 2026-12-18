@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  try{
   const p=await b.newPage({viewport:{width:1450,height:920},offline:true}),errors=[];
   p.setDefaultTimeout(4000);p.on('pageerror',e=>{errors.push(String(e));console.error(e)});
-  await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);
+  await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
   const ck=s=>p.locator(s).first().click(),ev=f=>p.evaluate(f);
   async function drag(s,x,y){
    const a=await p.locator(s).first().boundingBox();
@@ -41,7 +41,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await p.keyboard.press('Control+,');await p.selectOption('.prefsBody select >> nth=0','ink');await ck('#accept');
   assert(await ev(()=>prefs.theme==='ink'&&!dirty));
   await p.keyboard.press('Control+k');await p.getByRole('button',{name:'数位板',exact:true}).last().click();await p.selectOption('.prefsBody select >> nth=2','off');await ck('#cancel');assert.equal(await ev(()=>tablet.driver),'auto');
-  await p.reload();assert(await ev(()=>prefs.theme==='ink'&&groupFor('history').place==='left'));
+  await p.reload();await p.locator('#galleryQuick').click();assert(await ev(()=>prefs.theme==='ink'&&groupFor('history').place==='left'));
   await ck('#spaceOptions');await p.selectOption('#fields select','reset');await ck('#accept');
   assert.equal(await ev(()=>groupFor('history').place),'right');
   await ck('[data-space='+custom+']');await ck('#spaceOptions');await p.selectOption('#fields select','reset');await ck('#accept');

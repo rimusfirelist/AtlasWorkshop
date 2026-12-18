@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path');
  try{
   for(const motion of ['no-preference','reduce']){
    const page=await b.newPage({reducedMotion:motion,viewport:{width:1280,height:800}});
-   await page.goto(pathToFileURL(path.join(__dirname,'../web/index.html')).href+'?touch=1');
+   await page.goto(pathToFileURL(path.join(__dirname,'../web/index.html')).href+'?touch=1');await page.locator('#galleryQuick').click();
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
    const counts=await page.evaluate(async()=>{
     let clears=0,frames=0,resets=0;

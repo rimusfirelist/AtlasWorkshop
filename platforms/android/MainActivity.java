@@ -19,6 +19,7 @@ public final class MainActivity extends Activity {
     private static final int OPEN=11, SAVE=12;
     private WebView view;
     private ValueCallback<Uri[]> choosing;
+    private boolean multiple;
     private volatile boolean dirty;
     private final Files files=new Files();
 
@@ -80,6 +81,8 @@ public final class MainActivity extends Activity {
                 if(choosing!=null)choosing.onReceiveValue(null);
                 choosing=cb;
                 Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                multiple=p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE;
+                if(multiple)i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
                 try{startActivityForResult(i,OPEN);}
                 catch(ActivityNotFoundException ex){choosing=null;cb.onReceiveValue(null);}
                 return true;
@@ -105,7 +108,16 @@ public final class MainActivity extends Activity {
         if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
         if(code==OPEN && choosing!=null){
             ValueCallback<Uri[]> cb=choosing;choosing=null;
-            cb.onReceiveValue(uri==null?null:new Uri[]{uri});
+            ClipData clip=multiple&&result==RESULT_OK&&data!=null?data.getClipData():null;
+            if(clip==null)cb.onReceiveValue(uri==null?null:new Uri[]{uri});
+            else{
+                java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();
+                for(int n=0;n<clip.getItemCount();n++){
+                    Uri item=clip.getItemAt(n).getUri();
+                    if(item!=null&&"content".equals(item.getScheme()))uris.add(item);
+                }
+                cb.onReceiveValue(uris.isEmpty()?null:uris.toArray(new Uri[0]));
+            }
         }else if(code==SAVE)files.writeTo(uri);
     }
     @Override protected void onDestroy(){

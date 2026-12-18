@@ -11,7 +11,7 @@ fs.mkdirSync(out,{recursive:true});
   const errors=[];page.on('pageerror',err=>errors.push(err.message));page.setDefaultTimeout(4000);
   const p=page,cdp=await p.context().newCDPSession(p);
   const url=process.argv[2]||pathToFileURL(path.join(web,'index.html')).href+'?touch=1';
-  await p.goto(url,{waitUntil:'load',timeout:45000});
+  await p.goto(url,{waitUntil:'load',timeout:45000});await p.locator('#galleryQuick').click();
   const check=fn=>p.evaluate(fn),tap=sel=>p.locator(sel).tap(),shot=name=>p.screenshot({path:path.join(out,name+'.png')});
   const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],n)=>({x,y,id:n+1,radiusX:3,radiusY:3,force:.6}))});
   const start=(...pts)=>touch('touchStart',pts),move=(...pts)=>touch('touchMove',pts),end=()=>touch('touchEnd',[]);

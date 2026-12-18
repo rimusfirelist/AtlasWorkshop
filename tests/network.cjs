@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true});
  try{
   const p=await b.newPage({offline:true}),errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);
+  await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
   const result=await p.evaluate(()=>{
    const places=[{x:1,y:1,id:'a'},{x:5,y:5,id:'b'},{x:10,y:0,id:'c'}];
    let road=(pts,opts={})=>({pts,grade:0,speed:60,one:'both',...opts});

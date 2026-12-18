@@ -97,7 +97,7 @@ app.whenReady().then(()=>{
  s.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(_,cb)=>cb({cancel:true}));
  s.on('will-download',(e,item,source)=>{
   const name=path.basename(item.getFilename());
-  if(!win||source!==win.webContents||!item.getURL().startsWith('blob:')||!/\.(png|svg|json|geojson|csv|asc)$/i.test(name)){
+  if(!win||source!==win.webContents||!item.getURL().startsWith('blob:')||!/\.(atlas|png|svg|json|geojson|csv|asc)$/i.test(name)){
    e.preventDefault();return;
   }
   item.setSaveDialogOptions({title:'导出地图',defaultPath:name});

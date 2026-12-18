@@ -7,7 +7,7 @@ const {chromium}=require('playwright'),path=require('node:path');
  try{
  const p=await b.newPage({offline:true,viewport:{width:1480,height:920},acceptDownloads:true});
  const errors=[];p.setDefaultTimeout(5000);p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
- await p.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href);
+ await p.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href);await p.locator('#galleryQuick').click();
  const ev=fn=>p.evaluate(fn),ck=s=>p.locator(s).first().click(),tool=k=>ck('[data-tool="'+k+'"]'),shot=async n=>{await p.waitForTimeout(135);await p.screenshot({path:'dist/workflow-'+n+'.png'})};
  async function start(){
  await ev(()=>{

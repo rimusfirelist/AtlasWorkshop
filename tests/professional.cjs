@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   const p=await b.newPage({offline:true,viewport:{width:1540,height:960}}),errors=[];
   p.on('pageerror',e=>{console.error(e.message,e.stack);errors.push(e.message)});
   p.setDefaultTimeout(6500);
-  await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);
+  await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
   const ev=f=>p.evaluate(f),btn=name=>p.getByRole('button',{name,exact:true}).first().click(),area=name=>p.click('[data-space='+name+']');
   const shot=async n=>{await p.waitForTimeout(210);await p.screenshot({path:'dist/'+n+'.png'})};
   await btn('文件');await btn('打开示例工程…');await p.locator('[data-example="eras"]').click();await ev(()=>{$('notice').textContent=''});

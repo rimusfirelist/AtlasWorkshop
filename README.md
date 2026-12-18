@@ -85,7 +85,7 @@
 dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 ```
 
-部署时请保留完整的 dist/app 目录。直接启动其中的 AtlasWorkshop.exe，或把 `.atlas` 拖到 exe 上。可在 exe 同目录新建 UTF-8 编码的 `startup.txt`，第一行填写同目录内一个工程的文件名，用作默认启动工程。便携版优先使用程序目录下的 `.atlas-local`，只读目录下回退到用户应用数据目录。分享前只复制工程或重新构建软件，避免携带缓存。
+部署时请保留完整的 dist/app 目录。直接启动其中的 AtlasWorkshop.exe，或把 `.atlas` 拖到 exe 上。跨平台预览版普通启动会先进入[作品库](platforms/README.md#作品库)。如需使用同目录的 `startup.txt` 指向默认工程，请用 `--paint` 启动，文件内容是同目录下工程的文件名。便携版优先使用程序目录下的 `.atlas-local`，只读目录下回退到用户应用数据目录。分享前只复制工程或重新构建软件，避免携带缓存。
 
 ### 在本机构建安装包
 

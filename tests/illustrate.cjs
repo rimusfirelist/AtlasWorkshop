@@ -7,7 +7,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
   p.on('pageerror',e=>{console.error(e.message,e.stack);errors.push(e.message)});
   const out='web/guide';fs.mkdirSync(out,{recursive:true});fs.mkdirSync('dist',{recursive:true});
   p.setDefaultTimeout(5500);
-  await p.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href);
+  await p.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href);await p.locator('#galleryQuick').click();
   const ev=fn=>p.evaluate(fn);
   const write=(k,data)=>fs.writeFileSync(path.join(out,k+'.webp'),Buffer.from(data.split(',')[1],'base64'));
   async function shot(k,sel){
