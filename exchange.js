@@ -28,25 +28,43 @@ function csvValue(v){
  if(typeof v==='string'&&/^[\s]*[=+@-]/.test(s))s="'"+s;
  return '"'+s.replaceAll('"','""')+'"'
 }
-function parseCSV(str){
- let rows=[],row=[],s='',quoted=false;
+function csvError(row,...columns){
+ const location=columns.map(n=>'第 '+n+' 列').join('和');
+ return Error('CSV 文件中的数据有误，请检查第 '+row+' 行的'+location+'。')
+}
+function parseCSV(str,source={}){
+ const rows=[],rowNumbers=[];
+ let row=[],s='',quoted=false,line=1;
+ // Count blank spreadsheet rows, but keep quoted line breaks inside their cell.
+ function finishRow(){
+  if(row.length||s){rows.push([...row,s]);rowNumbers.push(line)}
+  line++;s='';row=[]
+ }
  for(let i=0;i<str.length;i++){
   let ch=str[i];
   if(ch==='"'){if(quoted&&str[i+1]==='"'){s+='"';i++}else quoted=!quoted}
   else if(!quoted&&ch===','){row.push(s);s=''}
   else if(!quoted&&(ch==='\n'||ch==='\r')){
    if(ch==='\r'&&str[i+1]==='\n')i++;
-   if(row.length||s)rows.push([...row,s]);s='';row=[]
+   finishRow()
   }else s+=ch
  }
- if(quoted)throw Error('CSV 有未闭合的双引号');
- if(row.length||s)rows.push([...row,s]);
- if(rows.length<2)throw Error('CSV 应有字段名和数据行');
- const [header,...body]=rows;
- if(new Set(header).size!==header.length||header.some(k=>!k.trim()))throw Error('字段名缺失或重复');
+ if(quoted)throw csvError(line,row.length+1);
+ finishRow();
+ if(!rows.length)throw csvError(1,1);
+ const [rawHeader,...body]=rows,headerRow=rowNumbers.shift();
+ const header=rawHeader.map(k=>k.trim()),firstColumn=new Map();
+ for(const [i,key] of header.entries()){
+  const column=i+1;
+  if(!key)throw csvError(headerRow,column);
+  if(firstColumn.has(key))throw csvError(headerRow,firstColumn.get(key),column);
+  firstColumn.set(key,column)
+ }
+ if(!body.length)throw csvError(headerRow+1,1);
+ source.columns=firstColumn;source.rows=rowNumbers;
  return body.map((values,i)=>{
-  if(values.length!==header.length)throw Error('CSV 第 '+(i+2)+' 行列数不一致');
-  return Object.fromEntries(header.map((key,j)=>[key.trim(),values[j]]))
+  if(values.length!==header.length)throw csvError(source.rows[i],Math.min(values.length,header.length)+1);
+  return Object.fromEntries(header.map((key,j)=>[key,values[j]]))
  })
 }
 function spatialData(raw,geographic){
@@ -98,33 +116,52 @@ function ingestVectors(features,baseName){
 }
 $('dataFile').onchange=async e=>{
  const file=e.target.files[0];e.target.value='';if(!file)return;
+ const csv=/\.csv$/i.test(file.name)?{}:null;
  try{
-  let str=(await file.text()).replace(/^\uFEFF/,''),csv=/\.csv$/i.test(file.name);
-  const raw=csv?parseCSV(str):JSON.parse(str);
+  const str=(await file.text()).replace(/^\uFEFF/,'');
+  const raw=csv?parseCSV(str,csv):JSON.parse(str);
   modal('导入矢量数据',a=>{
    let label=field(a,'图层前缀',file.name.replace(/\.[^.]+$/,''),'text');
    let coordMode=field(a,'坐标类型',raw.atlasPlanar||csv?'local':'geo','select',null,{local:'本地 X / Y',geo:'WGS 84 · 经度 / 纬度'});
    let x,y,n;
    if(csv){
-    let keys=Object.keys(raw[0]),options=Object.fromEntries(keys.map(k=>[k,k]));
+    let keys=[...csv.columns.keys()],options=Object.fromEntries(keys.map(k=>[k,k]));
     x=field(a,'X 或经度',keys.find(k=>/^(x|lon|longitude|经度)$/i.test(k))||keys[0],'select',null,options);
     y=field(a,'Y 或纬度',keys.find(k=>/^(y|lat|latitude|纬度)$/i.test(k))||keys[1],'select',null,options);
     n=field(a,'点名称',keys.find(k=>/^(name|名称)$/i.test(k))||keys[0],'select',null,options)
    }
    note(a,'按点、线、面分层，保留属性字段。经纬度导入需要先设置配准。CSV 按 UTF-8 读取为点。');
    return()=>{
-    let data=raw;
+    let data=raw,geographic=coordMode.value==='geo';
     if(csv){
      if(!x.value||!y.value||x.value===y.value)throw Error('请选不同的横纵坐标字段');
+     const keys=[x.value,y.value];
      data={type:'FeatureCollection',features:raw.map((r,i)=>{
-      if(!r[x.value]?.trim()||!r[y.value]?.trim())throw Error('第 '+(i+2)+' 行缺少坐标');
-      return {type:'Feature',properties:{...r,name:r[n.value]},geometry:{type:'Point',coordinates:[+r[x.value],+r[y.value]]}}
-     })}
+      const point=keys.map((key,axis)=>{
+       const v=+r[key];
+       if(!r[key].trim()||!Number.isFinite(v)||geographic&&Math.abs(v)>(axis?90:180))
+        throw csvError(csv.rows[i],csv.columns.get(key));
+       return v
+      });
+      const coordinates=geographic?projectCoord(point):pt(...point);
+      const bad=coordinates.findIndex(v=>Math.abs(v)>1e7);
+      if(bad!==-1)throw csvError(csv.rows[i],csv.columns.get(keys[bad]));
+      return {type:'Feature',properties:{...r,name:r[n.value]},geometry:{type:'Point',coordinates}}
+     })};
+     geographic=false
     }
-    ingestVectors(spatialData(data,coordMode.value==='geo'),label.value)
+    ingestVectors(spatialData(data,geographic),label.value)
    }
   },'导入')
- }catch(err){toast('无法导入 · '+err.message)}
+ }catch(err){
+  if(!csv)return toast('无法导入 · '+err.message);
+  modal('CSV 导入失败',a=>{
+   const message=el('p','',err.message);
+   message.style.userSelect='text';a.append(message);
+   $('accept').hidden=true;$('cancel').textContent='关闭';
+   return()=>{}
+  })
+ }
 };
 function polygonCoords(rs,fn){
  const sorted=rs.map(r=>({r,a:area([r]),parent:null,depth:0})).sort((a,b)=>b.a-a.a);

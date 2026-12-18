@@ -1,0 +1,135 @@
+/* Shared library, with a desktop home screen and a compact touch gallery. */
+body.starting{visibility:hidden}
+#gallery{inset:0;position:fixed;width:100%;height:var(--viewport,100dvh);max-width:none;max-height:none;margin:0;border:0;padding:0;border-radius:0;background:#1e1e1e;color:#ededed;outline:none;overflow:hidden;box-shadow:none;font:14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;--muted:#a5a5a5;--hot:#85bdff}
+#gallery[open]{display:flex;flex-direction:column}
+#gallery::backdrop{background:#1e1e1e}
+#gallery :is(button,input,select):focus-visible,.galleryOptions button:focus-visible{outline:2px solid var(--hot,#8ac4ff);outline-offset:-2px}
+#gallery button{font:inherit;min-height:34px;line-height:1.2;color:#dedede;padding:6px 13px;border:0}
+#gallery .galleryBar{display:flex;align-items:center;gap:14px;min-height:62px;background:#292929;flex:none;border-bottom:1px solid #131313;padding:0 23px}
+.galleryBar>b{font-size:16px;letter-spacing:-.25px;white-space:nowrap}
+.galleryBar h1{font-size:15px;padding:0 0 0 18px;margin:0 auto 0 8px;font-weight:500;border-left:1px solid #555}
+.galleryTools,#galleryBatch,.galleryBrowse,#galleryFilters{display:flex;align-items:center;gap:6px}
+#gallery #galleryResume{color:var(--hot)}
+#gallery #galleryNew{background:#1774dc;color:white;font-weight:600;border-radius:22px;min-height:36px;padding:0 18px}
+#galleryNew span{font-size:19px;font-weight:400}
+#gallery #galleryNew:hover{background:#2686ee}
+html:not(.touch) #galleryMore{display:none}
+.gallerySpace{display:flex;flex:1;min-height:0}
+.gallerySide{width:214px;flex:none;display:flex;flex-direction:column;background:#272727;border-right:1px solid #141414;padding:23px 15px;overflow:auto}
+#galleryFilters,.galleryOther{flex-direction:column;align-items:stretch;gap:4px}
+.galleryOther{display:flex;margin-top:22px;border-top:1px solid #444;padding-top:18px}
+#gallery .gallerySide button{justify-content:flex-start;gap:10px;text-overflow:ellipsis;overflow:hidden;min-height:38px;border-radius:5px}
+#galleryFilters .on{background:#414141;font-weight:550}
+#galleryFilters .on svg{color:var(--hot)}
+#gallery .galleryOther button:first-child{justify-content:center;border-radius:25px;border:1px solid #aaa;margin:0 0 12px}
+.galleryContent{flex:1;min-height:0;min-width:0;overflow:auto;padding:26px clamp(24px,4vw,82px) 34px;overscroll-behavior:contain}
+#gallery h2{margin:0;color:#f3f3f3;background:none;padding:0;border:0;font-size:19px;letter-spacing:.1px;font-weight:600}
+.galleryBrowse{margin:0 0 20px;gap:10px}
+#gallery .galleryBrowse h2{margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gallery #gallerySort{width:auto;flex:none;max-width:144px}
+#gallery .galleryBrowse :is(input,select){background:#262626;border:1px solid #4d4d4d;border-radius:5px;font-size:13px;min-height:34px;padding:5px 10px}
+#gallerySearch{width:min(225px,32%)}
+#gallery #galleryView{padding:6px;width:34px}
+#galleryView svg{width:19px;height:19px}
+.galleryStatus:not(:empty){padding:0 0 16px;color:var(--hot)}
+#galleryGrid,.galleryExamples{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));gap:24px 20px;align-items:stretch}
+#gallery .galleryOpen,#gallery .galleryDemo,#gallery .galleryBlank{width:100%;height:100%;padding:0;gap:0;align-items:stretch;justify-content:flex-start;display:flex;flex-direction:column;overflow:hidden;text-align:left;border-radius:6px;background:#303030}
+.galleryThumb,#gallery .galleryDemo img,#gallery .galleryBlank>span{display:block;aspect-ratio:1.52;width:100%;position:relative;overflow:hidden;border-radius:5px 5px 0 0;background:#252525;object-fit:cover}
+.galleryThumb img{width:100%;height:100%;object-fit:contain;display:block}
+#gallery .galleryBlank>span svg{width:32px;height:32px;stroke-width:1.35}
+.galleryCard{position:relative;min-width:0}
+.galleryLabel{display:flex;flex-direction:column;gap:5px;padding:13px 39px 14px 13px;min-width:0}
+.galleryLabel strong,.galleryDemo strong,.galleryLabel small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.galleryLabel strong,.galleryDemo strong{font-weight:550}
+#gallery small{font-size:12px;font-weight:400;color:var(--muted)}
+#gallery .galleryDots{position:absolute;right:4px;bottom:10px;padding:0;min-width:34px;color:#bcbcbc;font-size:13px}
+#gallery .galleryBlank>span{font-size:45px;font-weight:250;background:#25282c;color:#a6c6ec;border:1px dashed #626b74;display:grid;place-items:center}
+#gallery :is(.galleryDemo,.galleryBlank)>strong{padding:13px 13px 0}
+#gallery :is(.galleryDemo,.galleryBlank)>small{padding:5px 13px 14px}
+#gallery :is(.galleryDemo,.galleryBlank,.galleryOpen):hover{background:#3c3c3c}
+#gallery .galleryCard.picked .galleryOpen{outline:2px solid var(--hot);outline-offset:3px}
+.galleryCheck,.galleryStar{position:absolute;display:grid;place-items:center;top:9px;right:9px;width:24px;height:24px;border-radius:50%;border:1px solid #fff;background:#171d2799;color:white}
+.picked .galleryCheck{background:#2885e9}
+.galleryStar{left:8px;right:auto;border:0;color:#ffe49d}
+#galleryBatch{margin-bottom:16px;color:#83baff;flex-wrap:wrap;gap:5px}
+#galleryBatch button{background:#ffffff0b;border-radius:16px}
+.galleryEmpty{color:var(--muted);grid-column:1/-1;padding:42px 0}
+#galleryLearn{margin-top:38px}
+#galleryLearn h2{margin-bottom:18px}
+.galleryExamples{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+#galleryHint{font-size:12px;color:var(--muted);margin:35px 0 0}
+#galleryGrid.asList{display:flex;flex-direction:column;gap:4px}
+#galleryGrid.asList :is(.galleryOpen,.galleryBlank){flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:6px}
+#galleryGrid.asList :is(.galleryThumb,.galleryBlank span){width:85px;border-radius:4px;flex:none;font-size:26px}
+#galleryGrid.asList .galleryLabel{flex:1;text-align:left;padding:0 38px 0 0}
+#galleryGrid.asList .galleryDots{bottom:calc(50% - 18px)}
+#galleryGrid.asList .galleryBlank :is(strong,small){padding:0}
+.galleryOptions{width:320px;padding:8px;background:#292929;border:1px solid #4a4a4a}
+.galleryOptions .lessonHead h2{padding:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.galleryOptions>button{min-height:38px;width:100%;justify-content:start;padding:0 12px;font-size:14px}
+.homeKey{flex:none}
+.padTop .padHome{order:-5}
+.padHome img{width:32px;height:32px}
+.touch .padTop .padFile{min-width:0}
+.touch .padTop .padFile:after{content:'⌄';color:#9ea6b4;font-size:12px}
+.touch #gallery{font-family:system-ui,"Microsoft YaHei UI",sans-serif;background:#18191c;--muted:#a7a8af;--hot:#73baff;--gutter:clamp(17px,3.3vw,56px);padding:var(--safeT) var(--safeR) var(--safeB) var(--safeL)}
+.touch #gallery .galleryBar{background:transparent;border:0;gap:10px;padding:10px var(--gutter);min-height:74px}
+.touch #gallery .galleryBar>b,.touch #gallery .galleryBar>img,.touch #galleryNew b,.touch .galleryOther,.touch #galleryFilters svg{display:none}
+.touch #gallery .galleryBar h1{padding:0;margin:0 auto 0 0;font-weight:680;font-size:clamp(24px,3vw,34px);letter-spacing:-.8px;white-space:nowrap;border:0}
+.touch .galleryTools{border:1px solid #3e4045;background:#232529;border-radius:30px;gap:1px;padding:1px 4px}
+.touch #gallery .galleryTools button,.touch #gallery #galleryResume{min-height:40px;border-radius:21px;padding:0 13px;font-size:15px}
+.touch #gallery #galleryNew{border:1px solid #3e4045;background:#292b30;min-width:44px;min-height:44px;padding:0}
+.touch #galleryNew span{font-size:27px}
+.touch .gallerySpace{flex-direction:column}
+.touch .gallerySide{width:100%;border:0;background:none;overflow:visible;padding:0 var(--gutter)}
+.touch #galleryFilters{flex-direction:row;gap:7px;overflow-x:auto;scrollbar-width:none}
+.touch #gallery #galleryFilters button{min-height:37px;flex:none;font-size:14px;color:var(--muted);border-radius:20px;padding:0 15px}
+.touch #gallery #galleryFilters .on{background:#373a40;color:#fff}
+.touch .galleryContent{padding:13px var(--gutter) 34px}
+.touch .galleryBrowse{gap:8px}
+.touch #gallery .galleryBrowse h2{display:none}
+.touch #gallery .galleryBrowse :is(input,select){border-radius:11px;background:#26282d;font-size:15px;height:39px;border:0}
+.touch #gallerySearch{flex:1;min-width:0}
+.touch #gallery .galleryBrowse button{min-height:39px}
+.touch #gallery :is(.galleryOpen,.galleryBlank,.galleryDemo){background:transparent;text-align:center;border-radius:10px;-webkit-touch-callout:none}
+.touch #gallery :is(.galleryThumb,.galleryDemo img,.galleryBlank>span){border-radius:10px}
+.touch #gallery :is(.galleryBlank,.galleryDemo)>strong{padding:11px 0 0;font-size:15px}
+.touch #gallery :is(.galleryBlank,.galleryDemo)>small{padding:4px 0 0}
+.touch .galleryLabel{padding:12px 25px 0;gap:4px}
+.touch #gallery .galleryDots{right:-5px;bottom:4px}
+.touch #galleryGrid,.touch .galleryExamples{grid-template-columns:repeat(auto-fill,minmax(202px,1fr));gap:26px 21px}
+.touch #galleryGrid.asList{display:flex}
+.touch #galleryGrid.asList .galleryOpen{background:#ffffff08}
+.touch .galleryOptions{background:#26282dfc;border:1px solid #ffffff22;box-shadow:0 16px 56px #0006}
+.touch .galleryOptions>button{border-radius:10px;min-height:46px;font-size:16px}
+.touch .galleryOptions .lessonHead h2{background:none;font-size:17px}
+@media(max-width:700px){
+ .touch #galleryGrid,.touch .galleryExamples{grid-template-columns:repeat(2,minmax(0,1fr));gap:21px 13px}
+ .touch #gallery .galleryBar{gap:6px;min-height:66px}
+ .touch #gallery .galleryTools button,.touch #gallery #galleryResume{padding:0 8px;font-size:14px}
+ .touch #gallery .galleryTools{padding:0 2px}
+ .touch #gallery .galleryBar:has(#galleryResume:not([hidden])) h1{font-size:21px}
+ .touch #gallery #galleryResume{padding:0;min-width:32px;order:-1;font-size:0}
+ .touch #gallery #galleryResume:before{content:'‹';font-size:33px;font-weight:400;line-height:1}
+ .touch #gallery #galleryNew{min-width:41px;min-height:41px}
+ .touch #gallery .galleryLabel{padding-inline:19px}
+ .touch #gallery .galleryBrowse input{font-size:16px}
+ .touch #gallery :is(.galleryBlank,.galleryDemo)>strong{font-size:14px}
+ .touch #gallery #galleryBatch button{padding:0 11px}
+}
+@media(max-width:362px){
+ .touch #gallery .galleryBar:has(#galleryResume:not([hidden])) h1{display:none}
+ .touch #gallery #galleryResume{margin-right:auto}
+ .touch .padTop .padHome{min-width:30px;padding:0}
+ .touch .padTop .padFile{padding:0;min-width:20px}
+}
+.touch #gallery #gallerySort{width:110px;max-width:37%;flex:none}
+.touch #gallery #gallerySearch{width:0;flex:1}
+.touch #gallery .galleryBar button:hover{background:transparent}
+.touch .padHome img{flex:none}
+.touch .padTop .padHome{min-width:32px;padding:0}
+@media(prefers-reduced-motion:no-preference){
+ #gallery[open]{animation:atlasShade .14s ease-out}
+ #gallery .galleryOpen{transition:background-color .12s ease-out}
+ .touch #gallery :is(.galleryOpen,.galleryDemo,.galleryBlank):active{scale:.98}
+}

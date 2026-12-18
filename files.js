@@ -138,7 +138,7 @@ function resumePath(s){
 function snapshot(){return packEpochs({...doc,comparison:comparisonState(),pendingPath:pendingPath(),workspaces:saveProjectSpaces(),format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
 function loadProject(next,restored=false,startup=false){
  const {pendingPath:path,comparison:secondView,...o}=checkDocument(next);
- if(!startup&&dirty&&pendingAuto)writeDraft(snapshot(),nextSave);
+ if(!startup&&pendingAuto)writeDraft(snapshot(),nextSave);
  clearTimeout(pendingAuto);pendingAuto=0;nextSave++;pathRevision++;resetWorkspace();resetViews(secondView);resetBrushSession();foldedRegions.clear();
  clearTimeout(toastId);$('notice').textContent='';cursor=null;closeShelf();
  if(typeof o.projectId!=='string'||!/^[a-z0-9]{8,64}$/.test(o.projectId))o.projectId=id();
@@ -146,6 +146,7 @@ function loadProject(next,restored=false,startup=false){
  $('search').value='';$('status').textContent=restored?'草稿已恢复，请另存':'就绪 · '+doc.features.length+' 个对象';
  if(!startup){bindProjectSpaces(o.workspaces);resize()}
  chooseTool('select');if(o.view)frame(o.view);else fit();resumePath(path);warmMetrics();mountLesson()
+ if(!startup)window.atlasGallery?.loaded()
 }
 function guard(fn){
  if(!dirty)return fn();
@@ -162,20 +163,28 @@ function db(){
   op.onerror=()=>{dbHandle=null;reject(op.error)}
  })
 }
-async function writeDraft(data,stamp){
+async function writeDraft(data,stamp,onlyNew=false){
  try{
   const base=await db(),tx=base.transaction(['drafts','versions'],'readwrite');
   const versions=tx.objectStore('versions'),drafts=tx.objectStore('drafts'),project=data.projectId;
   const time=Date.now(),key=project+'-'+time+'-'+id();
+  let written=false;
   // Prune only this document. Metadata stays small even for large raster projects.
   const q=versions.index('project').getAll(project);
   q.onsuccess=()=>{
+   if(onlyNew&&q.result.length)return;
    for(const old of q.result.sort((a,b)=>b.time-a.time).slice(4)){versions.delete(old.key);drafts.delete(old.key)}
-   versions.put({project,key,time,title:data.title,points:data.pendingPath?.pts.length||0},key);
-   drafts.put(data,key)
+   versions.put({project,key,time,title:data.title,points:data.pendingPath?.pts.length||0,extent:data.bounds.slice(2)},key);
+   drafts.put(data,key);written=true
   };
   return await new Promise((done,fail)=>{
-   tx.oncomplete=()=>{if(stamp===nextSave)$('status').textContent='已暂存本机 · '+new Date().toLocaleTimeString();done(true)};
+   tx.oncomplete=()=>{
+    if(written&&stamp===nextSave){
+     window.atlasGallery?.saved(key,stamp);
+     if(!onlyNew)$('status').textContent='已暂存本机 · '+new Date().toLocaleTimeString()
+    }
+    done(true)
+   };
    tx.onabort=()=>fail(tx.error)
   })
  }catch{toast('暂存失败，请另存工程');return false}
@@ -349,4 +358,3 @@ if(host)host.addEventListener('message',e=>{
 });
 window.addEventListener('beforeunload',e=>{if(dirty&&!host){e.preventDefault();e.returnValue=''}});
 bootViews();bootRegionTree();bootDrawBar();bootToolbar();bootBrushes();bootHelp();bootWorkspace();resize();loadProject(doc,false,true);chooseTool('land');new ResizeObserver(resize).observe(stage);
-if(host){host.postMessage({cmd:'driver',value:tablet.driver});host.postMessage({cmd:'ready'})}

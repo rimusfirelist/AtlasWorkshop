@@ -1,5 +1,10 @@
 'use strict';
 const glyphs={
+ cards:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+ lines:'M3 5h2M9 5h12M3 12h2M9 12h12M3 19h2M9 19h12',
+ archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+ openMap:'M3 18V5h7l2 3h8v3M3 18l3-7h16l-3 8H3z',
+ tablet:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2zM10 17h4',
  morePane:'M3 6H21M3 12H21M3 18H21',
  search:'M17 10a7 7 0 1 1 -14 0a7 7 0 1 1 14 0M15 15L21 21',
  undo:'M9 4L3 10L9 16M4 10H14Q21 10 21 19',redo:'M15 4L21 10L15 16M20 10H10Q3 10 3 19',
@@ -297,7 +302,7 @@ function drawRulers(c){
 }
 const clickId=k=>()=>$(k).click();
 const menuSpec={
- '文件':[['新建地图…','Ctrl+N',clickId('new')],['打开示例工程…','',()=>openExample()],['文档设置…','Ctrl+Alt+P',()=>documentDialog()],['打开工程…','Ctrl+O',clickId('open')],['打开最近文件…','Ctrl+Shift+O',()=>recentFiles.show()],['保存工程…','Ctrl+S',clickId('save')],['恢复自动草稿','',clickId('recover')],null,['置入参考图…','',clickId('imageFile')],['导入矢量或 CSV…','',clickId('dataFile')],['导出要素与属性…','',exportData],['页面排版…','',()=>openSheet()],['导出地图…','Ctrl+E',clickId('export')]],
+ '文件':[['作品库','',()=>window.atlasGallery.show()],['新建地图…','Ctrl+N',clickId('new')],['打开示例工程…','',()=>openExample()],['文档设置…','Ctrl+Alt+P',()=>documentDialog()],['打开工程…','Ctrl+O',clickId('open')],['打开最近文件…','Ctrl+Shift+O',()=>recentFiles.show()],['保存工程…','Ctrl+S',clickId('save')],['恢复自动草稿','',clickId('recover')],null,['置入参考图…','',clickId('imageFile')],['导入矢量或 CSV…','',clickId('dataFile')],['导出要素与属性…','',exportData],['页面排版…','',()=>openSheet()],['导出地图…','Ctrl+E',clickId('export')]],
  '编辑':[['撤销','Ctrl+Z',clickId('undo')],['重做','Ctrl+Shift+Z',clickId('redo')],null,['复制所选对象','Ctrl+J',duplicateObjects],['删除对象','Del',removeSelected],['取消选择','Ctrl+D',highlightNone],null,['直接选择节点','A',()=>chooseTool('node')],['断开线段','',splitAtNode],['反转方向','',reverseLine],['简化线段…','',simplifyDialog],['首选项…','Ctrl+K',()=>preferencesDialog()],['数位板与笔刷…','',clickId('tablet')]],
  '地图':[['坐标与比例…','',coordsDialog],['用测线校准…','',calibrate],['平面格网…','Ctrl+G',gridDialog],['显示河流方向','',toggleArrows],null,['图例设置','K',()=>chooseTool('legend')],['地图整饰…','',pageDialog],['添加视野书签…','',clickId('mark')]],
  '图层':[['新建矢量图层…','Ctrl+L',()=>newLayerDialog()],['添加政区…','',clickId('addRegion')],['沿线划分政区','X',()=>chooseTool('split')],['进入下级政区','',clickId('isolate')],['返回世界','',()=>enter('')],null,['打开属性表','F6',()=>showTable(true)],['按字段筛选…','',()=>{showTable(true);filterDialog()}],['批量赋值…','',batchDialog]],

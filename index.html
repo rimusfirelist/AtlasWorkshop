@@ -2,14 +2,14 @@
 <html lang="zh-CN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171a20">
-<link rel="icon" type="image/svg+xml" href="atlas-tab.svg"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="manifest" href="atlas.webmanifest">
-<script src="device.js"></script>
+<link rel="icon" type="image/svg+xml" href="atlas-tab.svg?v=v1.0.2"><link rel="apple-touch-icon" href="icon-180.png?v=v1.0.2">
+<link rel="manifest" href="atlas.webmanifest?v=v1.0.2">
+<script src="device.js?v=v1.0.2"></script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' data: blob:;style-src 'self' 'unsafe-inline';connect-src 'self';base-uri 'none';object-src 'none'">
-<title>Atlas Workshop · 绘图室</title><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="toolbar.css"><link rel="stylesheet" href="quick.css"><link rel="stylesheet" href="brushes.css">
-<link rel="stylesheet" href="touch.css">
-</head><body>
-<header><div class="brand" title="Atlas Workshop · 绘图室"><img src="atlas.svg" width="26" height="26" alt="Atlas Workshop"></div>
+<title>Atlas Workshop v1.0.2 · 绘图室</title><link rel="stylesheet" href="studio.css?v=v1.0.2"><link rel="stylesheet" href="workspace.css?v=v1.0.2"><link rel="stylesheet" href="toolbar.css?v=v1.0.2"><link rel="stylesheet" href="quick.css?v=v1.0.2"><link rel="stylesheet" href="brushes.css?v=v1.0.2">
+<link rel="stylesheet" href="touch.css?v=v1.0.2"><link rel="stylesheet" href="gallery.css?v=v1.0.2">
+</head><body class="starting">
+<header><div class="brand" title="Atlas Workshop · 绘图室"><img src="atlas.svg?v=v1.0.2" width="26" height="26" alt="Atlas Workshop"></div>
 <nav id="menus" aria-label="主菜单"></nav><span id="appTitle">Atlas Workshop</span><nav id="spaces" aria-label="工作区预设"></nav><button id="copySpace" title="复制当前工作区">＋</button><button id="spaceOptions" title="管理工作区">⌄</button>
 <button id="command" title="查找命令   Ctrl + F" data-icon="search"></button><i></i>
 <select id="workspace" hidden  title="工作区"><option value="design">基本绘图</option><option value="data">地理信息</option><option value="layout">地图排版</option><option value="focus">专注画布</option></select></header>
@@ -52,11 +52,46 @@
 <dialog id="modal"><h2 id="caption"></h2><div id="fields"></div><div class="buttons"><button id="cancel">取消</button><button id="accept" class="action">确定</button></div></dialog>
 <input id="choose" type="file" accept=".atlas,.json" hidden><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 <input id="heightFile" type="file" accept=".asc" hidden><input id="dataFile" type="file" accept=".geojson,.json,.csv" hidden>
-<script src="clipper.js"></script><script src="ridges.js"></script><script src="geometry.js"></script>
-<script src="cursors.js"></script>
-<script src="lessons.js"></script>
-<script src="practice.js"></script>
-<script src="studio.js"></script><script src="spatial.js"></script><script src="render.js"></script><script src="panels.js"></script><script src="editing.js"></script><script src="input.js"></script>
-<script src="exchange.js"></script><script src="datatable.js"></script><script src="workbench.js"></script><script src="workspace.js"></script><script src="terrain.js"></script><script src="traffic.js"></script><script src="epochs.js"></script><script src="lettering.js"></script><script src="layout.js"></script><script src="example.js"></script><script src="rivers.js"></script><script src="toolbar.js"></script><script src="signs.js"></script><script src="context.js"></script><script src="pen.js"></script><script src="views.js"></script><script src="quick.js"></script><script src="coverage.js"></script><script src="region-tree.js"></script><script src="boundaries.js"></script><script src="annotations.js"></script><script src="brushes.js"></script><script src="library.js"></script><script src="recent.js"></script><script src="files.js"></script>
-<script src="touch.js"></script>
+<script src="clipper.js?v=v1.0.2"></script><script src="ridges.js?v=v1.0.2"></script><script src="geometry.js?v=v1.0.2"></script>
+<script src="cursors.js?v=v1.0.2"></script>
+<script src="lessons.js?v=v1.0.2"></script>
+<script src="practice.js?v=v1.0.2"></script>
+<script src="studio.js?v=v1.0.2"></script><script src="spatial.js?v=v1.0.2"></script><script src="render.js?v=v1.0.2"></script><script src="panels.js?v=v1.0.2"></script><script src="editing.js?v=v1.0.2"></script><script src="input.js?v=v1.0.2"></script>
+<script src="exchange.js?v=v1.0.2"></script><script src="datatable.js?v=v1.0.2"></script><script src="workbench.js?v=v1.0.2"></script><script src="workspace.js?v=v1.0.2"></script><script src="terrain.js?v=v1.0.2"></script><script src="traffic.js?v=v1.0.2"></script><script src="epochs.js?v=v1.0.2"></script><script src="lettering.js?v=v1.0.2"></script><script src="layout.js?v=v1.0.2"></script><script src="example.js?v=v1.0.2"></script><script src="rivers.js?v=v1.0.2"></script><script src="toolbar.js?v=v1.0.2"></script><script src="signs.js?v=v1.0.2"></script><script src="context.js?v=v1.0.2"></script><script src="pen.js?v=v1.0.2"></script><script src="views.js?v=v1.0.2"></script><script src="quick.js?v=v1.0.2"></script><script src="coverage.js?v=v1.0.2"></script><script src="region-tree.js?v=v1.0.2"></script><script src="boundaries.js?v=v1.0.2"></script><script src="annotations.js?v=v1.0.2"></script><script src="brushes.js?v=v1.0.2"></script><script src="library.js?v=v1.0.2"></script><script src="recent.js?v=v1.0.2"></script><script src="files.js?v=v1.0.2"></script>
+<script src="touch.js?v=v1.0.2"></script>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+ <div class="galleryBar">
+  <img src="atlas.svg?v=v1.0.2" alt="" width="33" height="33">
+  <b>Atlas Workshop</b><h1 id="galleryTitle">作品库</h1>
+  <button id="galleryResume" aria-label="返回画布" hidden>返回画布</button>
+  <div class="galleryTools">
+   <button id="gallerySelect">选择</button><button id="galleryImport">导入</button>
+   <button id="galleryMore" aria-label="作品库设置" title="作品库设置">•••</button>
+  </div>
+  <button id="galleryNew" aria-label="新建地图" title="新建地图"><span>＋</span><b>新建地图</b></button>
+ </div>
+ <div class="gallerySpace">
+  <div class="gallerySide">
+   <div id="galleryFilters"></div>
+   <div class="galleryOther"></div>
+  </div>
+  <section class="galleryContent">
+   <div class="galleryBrowse">
+    <h2>全部作品</h2>
+    <input id="gallerySearch" type="search" placeholder="搜索作品" aria-label="搜索作品">
+    <select id="gallerySort" aria-label="排序方式"><option value="time">最近编辑</option><option value="title">名称</option><option value="old">最早编辑</option></select>
+    <button id="galleryView" title="切换列表和网格" aria-label="切换列表和网格"></button>
+   </div>
+   <div class="galleryStatus" role="status"></div>
+   <div id="galleryBatch" hidden></div>
+   <div id="galleryGrid"></div>
+   <section id="galleryLearn">
+    <h2>从示例开始</h2><div class="galleryExamples"></div>
+   </section>
+   <p id="galleryHint"></p>
+  </section>
+ </div>
+ <input type="file" hidden multiple id="galleryFiles" accept=".atlas,.json">
+</dialog>
+<script src="gallery.js?v=v1.0.2"></script>
 </body></html>

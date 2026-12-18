@@ -21,7 +21,8 @@ function preferencesDialog(){
   }
   const setting=(p,t,k,type,opts)=>read[k]=field(p,t,prefs[k],type,null,opts);
   let p=page('界面');
-  const mode=atlasDevice.web?field(p,'网页界面',atlasDevice.touch?'touch':'desktop','select',null,{touch:'触控界面',desktop:'桌面端界面'}):null;
+  const mode=atlasDevice.canSwitch?field(p,atlasDevice.web?'网页界面':'界面布局',atlasDevice.touch?'touch':'desktop','select',null,
+   atlasDevice.desktopHost?{desktop:'桌面布局',touch:'触控布局（平板）'}:{touch:'触控界面',desktop:'桌面端界面'}):null;
   setting(p,'界面亮度','theme','select',{ink:'深色',charcoal:'中灰',slate:'浅灰'});
   setting(p,'面板间距','density','select',{compact:'紧凑',normal:'标准',touch:'较宽'});
   setting(p,'底部提示','hints','checkbox');setting(p,'悬停帮助','tooltips','checkbox');
@@ -32,7 +33,7 @@ function preferencesDialog(){
   note(p,'默认显示工具图标。开启大写锁定（Caps Lock）可临时改用精确十字，中心留空便于看清落点。');
   p=page('文件与历史');setting(p,'暂存延迟 / 秒','autosave','number',{min:1,max:60});setting(p,'历史步数','undo','number',{min:5,max:150});note(p,'历史记录仅保留在本次会话，减少步数后下次编辑会按新上限裁剪。');
   p=page('数位板');const tabletSettings=tabletFields(p);
-  button(list,'恢复默认值',()=>{tabletSettings.reset();for(let [k,input] of Object.entries(read)){if(input.type==='checkbox')input.checked=defaultPrefs[k];else input.value=defaultPrefs[k]}});
+  button(list,'恢复默认值',()=>{if(mode)mode.value=atlasDevice.defaultTouch?'touch':'desktop';tabletSettings.reset();for(let [k,input] of Object.entries(read)){if(input.type==='checkbox')input.checked=defaultPrefs[k];else input.value=defaultPrefs[k]}});
   return()=>{tabletSettings.commit();for(let [k,input] of Object.entries(read))prefs[k]=input.read();applyPreferences();if(mode)window.atlasTouch.setMode(mode.read()==='touch');syncCursor();refresh()}
  })
 }
