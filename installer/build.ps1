@@ -23,8 +23,11 @@ try {
     $cache = Join-Path $PWD .packages
     $restore = @("-p:RestorePackagesPath=$cache")
     if ($Offline) {$restore += @("-p:RestoreSources=$cache",'-p:NuGetAudit=false')}
-    dotnet publish desktop/AtlasWorkshop.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None @restore -o $app --nologo
+    dotnet publish desktop/AtlasWorkshop.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DefineConstants=ATLAS_AUTOMATION @restore -o $app --nologo
     if ($LASTEXITCODE) {throw 'Publish failed'}
+    $mode = if ($Offline) {'--offline'} else {'--online'}
+    node automation/stage.mjs $app $version $mode
+    if ($LASTEXITCODE) {throw 'Collaboration payload failed'}
     New-Item (Join-Path $app 'installed.flag') -ItemType File -Value 'Use per-user storage' | Out-Null
     Copy-Item -LiteralPath notices -Destination $app -Recurse
     Copy-Item -LiteralPath THIRD_PARTY.md -Destination $app
@@ -48,7 +51,7 @@ try {
     function Write-AtlasDirectory([string]$Path) {
         foreach ($item in (Get-ChildItem -LiteralPath $Path | Sort-Object Name)) {
             $rel = [IO.Path]::GetRelativePath($app, $item.FullName)
-            if ($rel -notmatch '^[a-zA-Z0-9_.\\-]+$' -or $rel -match '\.atlas($|-)|recent-files\.json|startup\.txt|\.log$|\.pdb$') {throw "Unexpected input $rel"}
+            if ($rel -notmatch '^[a-zA-Z0-9_.@+\\-]+$' -or $rel -match '\.atlas($|-)|recent-files\.json|startup\.txt|\.log$|\.pdb$') {throw "Unexpected input $rel"}
             $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($rel))).Substring(0,24)
             if ($item.PSIsContainer) {
                 [void]$xml.AppendLine(('<Directory Id="d{0}" Name="{1}">' -f $hash,$item.Name))

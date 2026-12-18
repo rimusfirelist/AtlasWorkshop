@@ -1,6 +1,6 @@
-# Atlas Workshop 绘图室 v1.1.0 · 随处创作
+# Atlas Workshop 绘图室 v1.1.1 · 协作与恢复
 
-本地开发快照提供 [CLI、MCP 与协作画布](automation/README.md)。[快照记录](SNAPSHOTS.md) 与正式版更新日志分开维护。
+桌面安装包附带 [CLI、MCP 与协作画布](automation/README.md)，启用时需要 Node.js 22.16+ 和支持的浏览器。所有平台都将手动保存的作品和「恢复的」备份分开。
 
 [在线绘图室](https://rimusfirelist.github.io/AtlasWorkshop/) · [正式版下载与校验值](https://github.com/rimusfirelist/AtlasWorkshop/releases/latest) · [更新日志](CHANGELOG.md) · [图文手册](https://rimusfirelist.github.io/AtlasWorkshop/guide/)
 
@@ -8,10 +8,10 @@
 
 | 平台 | 选择的文件 | 使用说明 |
 | --- | --- | --- |
-| Windows x64 | [MSI](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0-x64.msi) | 需要 WebView2。保存工程并退出应用后运行，可沿用旧目录或更改位置。 |
-| macOS 13+ | [通用 PKG](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0-macOS-universal.pkg) | Apple 芯片与 Intel 共用一个安装包。 |
-| Android 8+ | [APK](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0-Android.apk) | 使用系统文件选择器导入及导出工程。 |
-| 浏览器 | [离线 HTML](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.0/AtlasWorkshop-v1.1.0.html) | 下载后单独打开，包含编辑器、示例和手册。iPhone、iPad 推荐使用在线版。 |
+| Windows x64 | [MSI](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.1/AtlasWorkshop-v1.1.1-x64.msi) | 需要 WebView2。保存工程并退出应用后运行，可沿用旧目录或更改位置。 |
+| macOS 13+ | [通用 PKG](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.1/AtlasWorkshop-v1.1.1-macOS-universal.pkg) | Apple 芯片与 Intel 共用一个安装包。 |
+| Android 8+ | [APK](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.1/AtlasWorkshop-v1.1.1-Android.apk) | 使用系统文件选择器导入及导出工程。 |
+| 浏览器 | [离线 HTML](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.1.1/AtlasWorkshop-v1.1.1.html) | 下载后单独打开，包含编辑器、示例和手册。iPhone、iPad 推荐使用在线版。 |
 
 Windows 安装包未签名。Mac 安装包没有 Developer ID 签名和 Apple 公证。若系统阻止安装，可直接使用在线版。桌面版默认使用桌面布局，点平板图标切换到触控布局。在线版默认使用触控布局，点地图名可切回桌面布局。
 
@@ -106,7 +106,7 @@ dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 
 ```powershell
 ./installer/build.ps1
-./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.1.0-x64.msi
+./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.1.1-x64.msi
 ```
 
 输出在 `dist/`，包含 MSI 和嵌图的离线 HTML 手册。MSI 包含 .NET 运行时，另需系统的 WebView2 Runtime。默认目标为 `D:\Program Files\AtlasWorkshop`，可在安装向导中更改。没有 D 盘时使用系统 Program Files。安装成功后按需勾选当前用户的桌面快捷方式，默认不勾选。开始菜单始终保留启动入口和说明。
@@ -146,7 +146,7 @@ node tests/professional.cjs
 - [工程格式](FORMAT.md)描述可编辑文件、坐标、图元和模块接口。
 - 画布按视野筛选对象，缓存不同缩放级别的轮廓、山形及路径。绘图中使用独立预览层，抬笔提交。大量点、很长的连续笔画和超大图幅仍可能阻塞主线程。
 - 手绘河道以点序表达流向。高程可推演或从 ASC 导入。修改海岸、高程或山脉后需要重新提取水文结果或人工修整。山形表达相对坡度和高度。地图使用平面比例尺。
-- 本地快照版仅在手动保存、导入或复制后将工程放入作品库。编辑时每 5 分钟及离开时更新「恢复的」中唯一一份备份。Ctrl+S 也会保存还没按 Enter 完成的逐点路径。请另存正式工程作备份。重开工程会恢复内容和视野，撤销栈仅在当前会话可用。SVG 用于成图，导出时裁切的图层可能保留画框外路径。只分享可见像素时请导出 PNG。
+- 仅在手动保存、导入或复制后将工程放入作品库。编辑时每 5 分钟及离开时更新「恢复的」中唯一一份备份。Ctrl+S 也会保存还没按 Enter 完成的逐点路径。请另存正式工程作备份。重开工程会恢复内容和视野，撤销栈仅在当前会话可用。SVG 用于成图，导出时裁切的图层可能保留画框外路径。只分享可见像素时请导出 PNG。
 
 ## 符号设计参考
 

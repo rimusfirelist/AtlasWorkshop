@@ -1,8 +1,12 @@
 'use strict';
-const {app,BrowserWindow,Menu,dialog,ipcMain,session}=require('electron');
+const {app,BrowserWindow,Menu,dialog,ipcMain,session,clipboard}=require('electron');
+const {spawn}=require('node:child_process');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
 const fs=require('node:fs'),{randomUUID}=require('node:crypto');
 const editor=pathToFileURL(path.join(__dirname,'web','index.html')).href;
+const entry=path.join(__dirname,'automation','atlas.mjs');
+const node=['/opt/homebrew/bin/node','/usr/local/bin/node'].find(file=>fs.existsSync(file));
+const collaboration=node&&fs.existsSync(entry);
 const isProject=file=>typeof file==='string'&&path.isAbsolute(file)&&/\.(atlas|json)$/i.test(file);
 app.setName('Atlas Workshop');
 let win,dirty=false,saving=false,recent=[],pending,history;
@@ -45,10 +49,31 @@ async function save(m){
   send({type:'error',text:'工程写入失败，请检查保存位置与磁盘空间'})
  }finally{saving=false}
 }
+async function collaborate(action){
+ if(!collaboration||!['readonly','config','live'].includes(action))return;
+ const live=action==='live';
+ const result=await dialog.showOpenDialog(win,live?{
+  title:'选择要实时编辑的工程',properties:['openFile'],filters:[{name:'Atlas Workshop',extensions:['atlas']}]
+ }:{title:'仅选择允许 AI 访问的地图目录',properties:['openDirectory']});
+ const target=result.filePaths[0];
+ if(result.canceled||!target||!path.isAbsolute(target))return;
+ if(!live){
+  const args=[entry,'mcp','--root',target];
+  if(action==='readonly')args.push('--readonly');
+  clipboard.writeText(JSON.stringify({mcpServers:{atlas:{command:node,args}}},null,2));
+  send({type:'collaborationResult',text:action==='readonly'?'已复制只读 MCP 配置':'已复制读写 MCP 配置'});
+ }else if(/\.atlas$/i.test(target)){
+  const child=spawn(node,[entry,'live',target],{cwd:__dirname,stdio:'ignore'});
+  child.on('error',()=>send({type:'error',text:'无法启动 Node.js'}));
+  child.on('exit',code=>send({type:'collaborationResult',text:code===0?'协作窗口已关闭':'协作启动或写入失败，请检查工程、Node.js 版本和浏览器'}));
+ }
+}
 ipcMain.on('atlas',async(e,m)=>{
  if(!allowed(e)||!m)return;
  try{
   switch(m.cmd){
+   case 'ready': if(collaboration)send({type:'collaboration',version:require('./package.json').version});break;
+   case 'collaboration': await collaborate(m.action);break;
    case 'dirty': dirty=m.value===true;break;
    case 'save': await save(m);break;
    case 'recentClear': store([]);list();break;

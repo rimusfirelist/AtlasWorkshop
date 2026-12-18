@@ -1,6 +1,8 @@
-# Atlas Workshop v1.1.0
+# Atlas Workshop v1.1.1
 
 各平台共用 `web/` 下的编辑器，工程格式沿用 AtlasWorkshop/3。GitHub Pages 从 `gh-pages` 分支根目录发布。
+
+Windows 和 macOS 打包需要 Node.js 22.16+ 和 npm，使用 `automation/stage.mjs` 在独立目录中按锁文件安装生产依赖。Windows 离线打包前先运行 `npm ci --prefix automation --ignore-scripts` 缓存依赖。协作运行要求见[本地协作](../automation/README.md)。
 
 ## 作品库
 

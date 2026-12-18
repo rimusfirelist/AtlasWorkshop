@@ -1,7 +1,7 @@
 {
   "name": "atlas-workshop-local",
   "private": true,
-  "version": "1.2.0-snapshot.2",
+  "version": "1.1.1",
   "type": "module",
   "engines": { "node": ">=22.16" },
   "bin": { "atlas": "./atlas.mjs" },

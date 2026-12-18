@@ -85,6 +85,7 @@ def package(work):
             raise ValueError(rel)
         (stage / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, stage / rel)
+    run('node', ROOT / 'automation/stage.mjs', stage, VERSION)
     run('codesign', '--force', '--deep', '--sign', '-', app)
     run('codesign', '--verify', '--strict', '--deep', app)
     run('lipo', app / 'Contents/MacOS/Electron', '-verify_arch', 'arm64', 'x86_64')

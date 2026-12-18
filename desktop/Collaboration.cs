@@ -4,14 +4,15 @@ using System.Text.Json;
 
 namespace AtlasWorkshop;
 
-// Only included in a developer build with the bundled local driver.
+// Enabled in builds with the bundled local driver.
 // File and folder arguments always come from native, user-operated pickers.
 internal static class Collaboration
 {
     static readonly string Root=AppContext.BaseDirectory;
     static readonly string Node=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"nodejs","node.exe");
     static readonly string Entry=Path.Combine(Root,"automation","atlas.mjs");
-    static readonly string ExampleDir=Path.Combine(Root,"Collaboration");
+    static readonly string ExampleDir=Directory.Exists(Path.Combine(Root,"Collaboration"))
+        ?Path.Combine(Root,"Collaboration"):Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     internal static bool Available=>File.Exists(Node)&&File.Exists(Entry);
 
     internal static async Task<string?> Run(Form owner,string? action)

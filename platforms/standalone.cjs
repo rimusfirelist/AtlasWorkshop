@@ -31,7 +31,16 @@ let html=read('index.html')
  .replace(/<script src="([^"]+)"><\/script>/g,(_,name)=>{
   let body=read(name);
   if(name==='device.js')body='const atlasOfflineImages='+JSON.stringify(images)+';\n'+body;
-  if(name==='lessons.js')body=body.replace("frame.src='guide/index.html'",()=> 'frame.srcdoc='+JSON.stringify(guide))
+  // srcdoc resolves fragment URLs against the outer file. Keep guide navigation in its own document.
+  if(name==='lessons.js')body=body.replace("frame.src='guide/index.html'",()=> `frame.addEventListener('load',()=>{
+   const page=frame.contentDocument;
+   page?.addEventListener('click',event=>{
+    const link=event.target.closest('a[href^="#"]');
+    if(!link)return;
+    event.preventDefault();
+    page.getElementById(link.hash.slice(1))?.scrollIntoView()
+   })
+  });frame.srcdoc=`+JSON.stringify(guide))
    .replace("'guide/'+key+'.webp'","atlasOfflineImages[key+'.webp']");
   if(name==='gallery.js')body=body.replace("'guide/'+key+'-map.webp'","atlasOfflineImages[key+'-map.webp']");
   if(name==='touch.js')body=body.replace("'atlas.svg'",()=>JSON.stringify(logo));

@@ -9,7 +9,7 @@ ipcRenderer.on('menu',(_,id)=>{
 });
 contextBridge.exposeInMainWorld('atlasMac',{
  postMessage(message){
-  if(['dirty','save','recentList','recentOpen','recentRemove','recentClear','projectOpened'].includes(message?.cmd))
+  if(['ready','collaboration','dirty','save','recentList','recentOpen','recentRemove','recentClear','projectOpened'].includes(message?.cmd))
    ipcRenderer.send('atlas',message);
  },
  postMessageWithAdditionalObjects(message,files){

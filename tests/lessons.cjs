@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,90))});
   p.setDefaultTimeout(5000);
-  await p.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href);await p.locator('#galleryQuick').click();
+  await p.goto(require('node:url').pathToFileURL(path.resolve(process.argv[2]||'web/index.html')).href);await p.locator('#galleryQuick').click();
   const ev=fn=>p.evaluate(fn),btn=name=>p.getByRole('button',{name,exact:true}).first().click();
   async function gallery(k){
    await btn('文件');await btn('打开示例工程…');

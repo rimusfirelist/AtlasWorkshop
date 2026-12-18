@@ -1,5 +1,5 @@
 import {chromium} from 'playwright-core';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {installBridge} from './editor.mjs';
 import {Folder,encode} from './store.mjs';
 import {parse,writes} from './spec.mjs';
@@ -8,7 +8,8 @@ export const version=JSON.parse(readFileSync(new URL('./package.json',import.met
 export const url=new URL('../web/index.html',import.meta.url).href;
 export const message=e=>e.message.split('\n    at ')[0].replace(/^page.evaluate: (Error: )?/,'');
 export async function editor(headless=true){
- const channel=process.env.ATLAS_BROWSER??(process.platform==='win32'?'msedge':'chromium');
+ const macChrome=process.platform==='darwin'&&existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+ const channel=process.env.ATLAS_BROWSER??(process.platform==='win32'?'msedge':macChrome?'chrome':'chromium');
  const browser=await chromium.launch({headless,...(channel==='chromium'?{}:{channel})});
  try{
   const page=await browser.newPage({viewport:headless?{width:1440,height:920}:null,offline:true,acceptDownloads:!headless});

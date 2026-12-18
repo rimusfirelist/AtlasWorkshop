@@ -57,7 +57,18 @@ foreach ($name in 'AtlasWorkshop.exe','AtlasWorkshop.dll','coreclr.dll','WebView
     if ($name -notin $names) {throw "Missing $name"}
 }
 if (($names | Where-Object {$_ -match '\.atlas$|^recent-files\.json$|^startup.txt$|^check.png$|\.pdb$|\.log$'})) {throw 'Local files in package'}
-if (($names | Where-Object {$_ -eq 'index.html'}).Count -ne 2) {throw 'Missing editor or manual'}
+foreach ($name in 'atlas.mjs','mcp.mjs','runtime.mjs','live.mjs') {
+    if ($name -notin $names) {throw "Missing local driver file $name"}
+}
+# Playwright also ships index files. Check the two application directories explicitly.
+foreach ($dir in 'web','guide') {
+    $id=Get-AtlasValue "SELECT Directory FROM Directory WHERE DefaultDir='$dir'"
+    $view=$db.OpenView("SELECT File.FileName FROM File, Component WHERE File.Component_=Component.Component AND Component.Directory_='$id'")
+    $view.Execute()
+    $entries=while ($r=$view.Fetch()) {$r.StringData(1).Split('|')[-1]}
+    $view.Close()
+    if ('index.html' -notin $entries) {throw "Missing index.html in $dir"}
+}
 $conditions = $db.OpenView("SELECT Condition FROM InstallExecuteSequence WHERE Action = 'SetINSTALLFOLDER'")
 $conditions.Execute()
 $condition=$conditions.Fetch().StringData(1)
