@@ -103,6 +103,12 @@ html:not(.touch) #galleryMore{display:none}
 .touch .galleryOptions{background:#26282dfc;border:1px solid #ffffff22;box-shadow:0 16px 56px #0006}
 .touch .galleryOptions>button{border-radius:10px;min-height:46px;font-size:16px}
 .touch .galleryOptions .lessonHead h2{background:none;font-size:17px}
+.galleryOptions.collaborationOptions{width:min(390px,94vw);padding:12px 16px 16px}
+.collaborationOptions p{margin:8px 10px 14px;line-height:1.7;font-size:13px;color:#c9c9c9}
+.collaborationOptions h3{margin:18px 10px 6px;padding-top:16px;border-top:1px solid #555;font-size:14px}
+.collaborationOptions>button{border-radius:5px}
+.collaborationOptions>button.action{justify-content:center;background:#206dc3;color:white}
+.collaborationOptions>button.action:hover{background:#287cd9}
 @media(max-width:700px){
  .touch #galleryGrid,.touch .galleryExamples{grid-template-columns:repeat(2,minmax(0,1fr));gap:21px 13px}
  .touch #gallery .galleryBar{gap:6px;min-height:66px}
@@ -133,3 +139,8 @@ html:not(.touch) #galleryMore{display:none}
  #gallery .galleryOpen{transition:background-color .12s ease-out}
  .touch #gallery :is(.galleryOpen,.galleryDemo,.galleryBlank):active{scale:.98}
 }
+#gallery #gallerySave{color:var(--hot)}
+#gallery #galleryBatch .galleryDanger,.galleryOptions>button.galleryDanger{color:#ff9b90}
+.galleryOptions>button.galleryDanger{border-top:1px solid #ffffff1c;margin-top:4px}
+#modal:has(.deleteWarning) #accept{background:#a63535;color:white}
+.touch #gallery #gallerySave{display:none}

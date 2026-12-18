@@ -138,7 +138,9 @@ function resumePath(s){
 function snapshot(){return packEpochs({...doc,comparison:comparisonState(),pendingPath:pendingPath(),workspaces:saveProjectSpaces(),format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
 function loadProject(next,restored=false,startup=false){
  const {pendingPath:path,comparison:secondView,...o}=checkDocument(next);
- if(!startup&&pendingAuto)writeDraft(snapshot(),nextSave);
+ window.atlasSession?.detach();
+ if(!startup&&dirty&&!$('gallery').open)backupNow(true);
+ backupStamp=-1;backupJob=Promise.resolve(true);
  clearTimeout(pendingAuto);pendingAuto=0;nextSave++;pathRevision++;resetWorkspace();resetViews(secondView);resetBrushSession();foldedRegions.clear();
  clearTimeout(toastId);$('notice').textContent='';cursor=null;closeShelf();
  if(typeof o.projectId!=='string'||!/^[a-z0-9]{8,64}$/.test(o.projectId))o.projectId=id();
@@ -163,59 +165,91 @@ function db(){
   op.onerror=()=>{dbHandle=null;reject(op.error)}
  })
 }
-async function writeDraft(data,stamp,onlyNew=false){
+// A hand-saved project and its unsaved recovery are different records.
+// Existing unmarked library items retain their old place on upgrade.
+const BACKUP_MS=5*60*1000;
+let backupStamp=-1,backupJob=Promise.resolve(true);
+function stopBackup(){clearTimeout(pendingAuto);pendingAuto=0}
+function finishStore(tx){
+ return new Promise((resolve,reject)=>{
+  tx.oncomplete=()=>resolve(true);
+  tx.onabort=()=>reject(tx.error||Error('存储事务中止'))
+ })
+}
+async function writeDraft(data,stamp,mode='recovery',clearRecovery=false){
  try{
   const base=await db(),tx=base.transaction(['drafts','versions'],'readwrite');
   const versions=tx.objectStore('versions'),drafts=tx.objectStore('drafts'),project=data.projectId;
   const time=Date.now(),key=project+'-'+time+'-'+id();
-  let written=false;
-  // Prune only this document. Metadata stays small even for large raster projects.
   const q=versions.index('project').getAll(project);
   q.onsuccess=()=>{
-   if(onlyNew&&q.result.length)return;
-   for(const old of q.result.sort((a,b)=>b.time-a.time).slice(4)){versions.delete(old.key);drafts.delete(old.key)}
-   versions.put({project,key,time,title:data.title,points:data.pendingPath?.pts.length||0,extent:data.bounds.slice(2)},key);
-   drafts.put(data,key);written=true
-  };
-  return await new Promise((done,fail)=>{
-   tx.oncomplete=()=>{
-    if(written&&stamp===nextSave){
-     window.atlasGallery?.saved(key,stamp);
-     if(!onlyNew)$('status').textContent='已暂存本机 · '+new Date().toLocaleTimeString()
+   for(const old of q.result){
+    const role=old.mode||'saved';
+    if(role===mode||clearRecovery&&role==='recovery'){
+     versions.delete(old.key);drafts.delete(old.key)
     }
-    done(true)
-   };
-   tx.onabort=()=>fail(tx.error)
-  })
- }catch{toast('暂存失败，请另存工程');return false}
+   }
+   drafts.delete((mode==='saved'?'cover:':'restore-cover:')+project);
+   if(clearRecovery)drafts.delete('restore-cover:'+project);
+   versions.put({project,key,time,mode,title:data.title,points:data.pendingPath?.pts.length||0,extent:data.bounds.slice(2)},key);
+   drafts.put(data,key)
+  };
+  await finishStore(tx);
+  if(stamp===nextSave&&doc.projectId===project){
+   backupStamp=stamp;
+   window.atlasGallery?.saved(key,mode);
+   if(mode==='recovery')$('status').textContent='已备份至「恢复的」 · '+new Date(time).toLocaleTimeString()
+  }
+  return true
+ }catch{toast('本机写入失败，请另存工程');return false}
+}
+function backupNow(force=false){
+ if(!dirty||window.atlasSession)return backupJob;
+ if(!force&&backupStamp===nextSave)return backupJob;
+ if(gesture&&!force)return Promise.resolve(false);
+ stopBackup();
+ const stamp=nextSave;
+ const task=writeDraft(snapshot(),stamp);
+ backupJob=task;
+ task.then(ok=>{if(!ok&&stamp===nextSave&&dirty)armBackup()});
+ return task
+}
+function armBackup(delay=BACKUP_MS){
+ if(pendingAuto||window.atlasSession)return;
+ pendingAuto=setTimeout(()=>{
+  pendingAuto=0;
+  if(gesture){armBackup(1000);return}
+  backupNow()
+ },delay)
 }
 function scheduleSave(){
- clearTimeout(pendingAuto);
- const stamp=++nextSave;
- pendingAuto=setTimeout(()=>{pendingAuto=0;writeDraft(snapshot(),stamp)},prefs.autosave*1000)
+ nextSave++;armBackup()
 }
-// Pending path parameters may change after a successful save without adding a vertex.
-$('options').addEventListener('change',()=>{if(vertices.length)notePath()},true);
+async function saveToLibrary(record=null,disk=false){
+ if(!record&&gesture)return toast('请先抬笔再保存');
+ const {data,stamp}=record||{data:snapshot(),stamp:nextSave};
+ const current=stamp===nextSave&&doc.projectId===data.projectId;
+ if(current)stopBackup();
+ const ok=await writeDraft(data,stamp,'saved',current);
+ if(ok&&stamp===nextSave&&doc.projectId===data.projectId){
+  dirty=false;backupJob=Promise.resolve(true);refresh()
+ }
+ if(!ok&&dirty)armBackup();
+ toast(ok?(disk?'工程文件与作品库均已保存':'已保存到作品库'):(disk?'文件已保存，但作品库写入失败':'作品库写入失败，请另存工程'));
+ return ok
+}
 function draftRead(request){return new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
-$('recover').onclick=async()=>{
+$('recover').onclick=()=>window.atlasGallery?.recover();
+$('saveLibrary').onclick=()=>saveToLibrary();
+window.atlasBackupOnExit=async()=>{
  try{
-  const base=await db(),tx=base.transaction(['drafts','versions']);
-  const [items,legacy]=await Promise.all([draftRead(tx.objectStore('versions').getAll()),draftRead(tx.objectStore('drafts').getKey('recent'))]);
-  items.sort((a,b)=>b.time-a.time);
-  if(legacy)items.push({key:'recent',title:'旧版自动草稿'});
-  if(!items.length)return toast('没有本机草稿');
-  modal('恢复自动草稿',a=>{
-   note(a,'每个工程保留最近五份本机草稿。恢复会替换当前画布，请先保存需要保留的修改。');
-   const list=el('select');list.size=Math.min(10,Math.max(3,items.length));list.style.width='100%';list.setAttribute('aria-label','草稿版本');
-   for(const i of items)list.add(new Option((i.project===doc.projectId?'本图 · ':'')+i.title+(i.time?'   '+new Date(i.time).toLocaleString():'')+(i.points?' · '+i.points+' 个待续节点':''),i.key));
-   list.selectedIndex=0;a.append(list);
-   return ()=>{
-    const key=list.value;
-    draftRead(base.transaction('drafts').objectStore('drafts').get(key)).then(o=>loadProject(o,true)).catch(()=>toast('无法恢复该版本，请重新选择'));
-   }
-  },'恢复')
- }catch{toast('草稿读取失败')}
+  if(gesture)return false;
+  const stamp=nextSave;
+  return await backupNow(true)&&stamp===nextSave
+ }catch{return false}
 };
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty&&!$('gallery').open)backupNow()});
+window.addEventListener('pagehide',()=>{if(dirty&&!$('gallery').open)backupNow(true)});
 // Keep transfers below WebView's per-message limit, including raster exports.
 let nativeWrite=null;
 window.atlasWriteResult=(ok,message)=>{
@@ -252,7 +286,7 @@ function download(data,type,name){
 function titleSafe(){return doc.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,100)||'地图'}
 $('save').onclick=async()=>{
  if(gesture)return toast('请先抬笔再保存');
- const revision=pathRevision,base=doc,baseLayout=spaceSignature,blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),name=titleSafe()+'.atlas';
+ const record={data:snapshot(),stamp:nextSave},blob=new Blob([JSON.stringify(record.data)],{type:'application/json'}),name=titleSafe()+'.atlas';
  try{
   if(atlasDevice.android){
    if(!await androidSave(blob,name))return
@@ -260,9 +294,13 @@ $('save').onclick=async()=>{
    let h=await showSaveFilePicker({suggestedName:name,types:[{description:'地图工程',accept:{'application/json':['.atlas']}}]});
    let wr=await h.createWritable();await wr.write(blob);await wr.close();recentFiles.remember(h,h);
   }else if(host){
-   savedStamp={revision,doc:base,layout:baseLayout};host.postMessage({cmd:'save',name,data:await blob.text()});return
-  }else{download(blob,'application/json',name);toast('已请求下载，请确认工程文件已写入');return}
-  if(revision===pathRevision&&doc===base&&spaceSignature===baseLayout){dirty=false;refresh()}toast('工程已保存')
+   savedStamp=record;host.postMessage({cmd:'save',name,data:await blob.text()});return
+  }else{
+   download(blob,'application/json',name);
+   if(await saveToLibrary(record))toast('已保存到作品库，文件下载请在浏览器中确认');
+   return
+  }
+  await saveToLibrary(record,true)
  }catch(e){if(e.name!=='AbortError')toast('未能保存，请选择可写入位置')}
 };
 function savePrefs(){try{localStorage.setItem('atelier.preferences',JSON.stringify({...tablet,driver:tablet.driver==='wintab'?'auto':tablet.driver}))}catch{}}
@@ -333,7 +371,7 @@ $('help').onclick=()=>modal('Atlas Workshop · 绘图室',a=>{
  note(a,'02   R 画河，L 画湖，D 擦水系，M 画山，Alt 单击吸取当前类别，E 擦除。地理笔刷可取道路、山河与海陆，选政区后可取政区。标注笔刷可取群系、符号和文字样式。工具上栏设置压感。V 选择对象后可调整属性或按 Delete 删除。');
  note(a,'03   在政区面板点「交界」设置各级线型。添加政区后按 G 涂抹，或 P 沿边闭合划入。点 › 进入政区，点 + 添加下级。政区树支持锁定、隐藏、同级排序、F2 重命名和整理重叠。世界层显示国家，进入后显示下一级。');
  note(a,'04   S 标符号，T 写地名，K 设置图例。I 测距。滚轮缩放，按空格拖动平移。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。');
- note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。逐点路径也能保存。每个工程保留五份自动草稿。工程包含导入的参考图。');
+ note(a,'05   Ctrl+S 保存可编辑工程，Ctrl+E 导出图片。逐点路径也能保存。未保存修改每 5 分钟备份一次，可在作品库的「恢复的」中找回。工程包含导入的参考图。');
  note(a,'06   X 沿线切分无下级的政区，起点和终点都要在虚线框外。A 直接编辑节点。拖动节点移动，单击线段插点，选中节点按 Delete 删除。Q 框选，Shift 追加。1 / 2 / 3 分别绘制点、线、面，J 绘制地表。');
  note(a,'07   F6 打开属性表，双击单元格编辑。点击分析菜单建立缓冲区、叠加面或检查水系。U 测面积。Ctrl+F 查找命令，Ctrl+K 打开首选项。');
  note(a,'08   拖动顶部工作区标签排序，＋ 复制当前布局。拖动面板标题即可停靠、组合或浮动。Tab 专注画布，Shift+Tab 收放侧栏。「窗口」可恢复关闭的面板。');
@@ -353,7 +391,8 @@ if(host)host.addEventListener('message',e=>{
  }
  if(m.type==='recent')recentFiles.receive(m.items);
  if(m.type==='loaded')recentFiles.loaded(m);
- if(m.type==='saved'){if(savedStamp?.revision===pathRevision&&savedStamp.doc===doc&&savedStamp.layout===spaceSignature){dirty=false;refresh()}toast('工程已写入 · '+m.name);savedStamp=null}
+ if(m.type==='saved'&&savedStamp){const record=savedStamp;savedStamp=null;saveToLibrary(record,true)}
+ if(m.type==='backupExit')window.atlasBackupOnExit().then(ok=>host.postMessage({cmd:'backupExit',ok}));
  if(m.type==='error'&&!recentFiles.error(m.text))toast(m.text)
 });
 window.addEventListener('beforeunload',e=>{if(dirty&&!host){e.preventDefault();e.returnValue=''}});

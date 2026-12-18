@@ -92,6 +92,7 @@ function touched(title){
  if(!surfaceKnown(biome))biome='针叶林';
  if(selected&&!active())selected='';
  dirty=true;$('status').textContent=title;refresh();scheduleSave();
+ window.atlasSession?.changed(title);
 }
 function rewind(redo){
  let src=redo?future:past,dst=redo?past:future;

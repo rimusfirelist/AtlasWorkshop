@@ -72,16 +72,8 @@ function applyShape(kind,mask){
  }
  const added=cut?[]:bool(mask,doc.rings.filter(r=>overlaps(bounds(mask),bounds(r))),'cut');
  let features=doc.features;
- if(!cut){
-  const fill=localOnly()?bool(reg(scope).rings,mask,'keep'):mask;
-  const layers=new Map(doc.layers.map(l=>[l.id,l]));
-  const lakes=doc.features.filter(f=>coverageOf(f,layers)==='water'&&overlappingArea(f.rings,fill));
-  if(lakes.some(f=>f.hide||f.locked||blocked(keyOf(f))))return toast('请先显示并解锁相交的湖面');
-  if(lakes.length)features=doc.features.flatMap(f=>{
-   if(!lakes.includes(f))return [f];
-   const rings=bool(f.rings,fill,'cut');return rings.length?[{...f,rings}]:[]
-  });
- }
+ if(!cut)try{features=fillInlandWater(localOnly()?bool(reg(scope).rings,mask,'keep'):mask)}
+ catch(e){return toast(e.message)}
  // A land brush may claim only unassigned ground. G is the explicit boundary transfer tool.
  const owner=!cut&&kind==='land'&&tool!=='edge'?landDistrict():null;
  let claim=added;
