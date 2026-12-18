@@ -11,6 +11,19 @@ const assert=require('node:assert/strict');
   p.setDefaultTimeout(6000);p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(pathToFileURL(path.resolve(__dirname,'../web/index.html')).href);await p.locator('#galleryQuick').click();
   const ev=fn=>p.evaluate(fn),ck=s=>p.locator(s).first().click(),tool=k=>ck('[data-tool="'+k+'"]');
+  for(const [csv,position] of [
+   ['名称,X, X ,Y\r\n长安,120,350,300','第 1 行的第 2 列和第 3 列'],
+   ['x,y,x\r\n1,2,99','第 1 行的第 1 列和第 3 列'],
+   ['x,  ,y\r\n1,99,2','第 1 行的第 2 列'],
+   ['x,y\r\n\r\n1','第 3 行的第 2 列'],
+   ['name,x,y\n"港\n湾",1,2\n城,3','第 3 行的第 3 列'],
+   ['x,y\n1,2,3','第 2 行的第 3 列'],
+   ['x,y\n1,"2','第 2 行的第 2 列']
+  ]){
+   const message=await p.evaluate(s=>{try{parseCSV(s)}catch(e){return e.message}},csv);
+   assert.equal(message,'CSV 文件中的数据有误，请检查'+position+'。',csv);
+  }
+  assert.deepEqual(await ev(()=>parseCSV(' x , y , name \r\n1,2, 港口 ')),[{x:'1',y:'2',name:' 港口 '}]);
   const test=await ev(()=>{
    const rectangle=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d]]];
    const poly={rings:rectangle(0,0,10,10)},poly2={rings:rectangle(5,0,15,10)};
@@ -50,7 +63,19 @@ const assert=require('node:assert/strict');
   await p.locator('tbody td').nth(1).dblclick();await p.fill('#fields input','山间路');await ck('#accept');
   await p.fill('#tableQuery','山间路');assert.equal(await p.locator('tbody tr').count(),1);
   await p.keyboard.press('Escape');await ck('#tableBtn');
-  await p.locator('#dataFile').setInputFiles({name:'points.csv',mimeType:'text/csv',buffer:Buffer.from('name,X,Y,pop\r\n"港,湾",120,300,10\r\n航站,124,310,30')});
+  const uploadCSV=csv=>p.locator('#dataFile').setInputFiles({name:'points.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+  await uploadCSV('name,X, X ,Y\r\n长安,120,350,300');
+  const dialog=p.locator('#modal');
+  await dialog.getByText('CSV 导入失败',{exact:true}).waitFor();
+  assert.equal(await dialog.locator('#fields').innerText(),'CSV 文件中的数据有误，请检查第 1 行的第 2 列和第 3 列。');
+  assert.equal(await ev(()=>doc.features.length),4);
+  await dialog.getByRole('button',{name:'关闭',exact:true}).click();
+  assert.ok(await dialog.isHidden());
+  await uploadCSV('name,Y,X\r\n\r\n长安,300,abc');
+  await ck('#accept');
+  assert.equal(await dialog.locator('#dialogError').innerText(),'CSV 文件中的数据有误，请检查第 3 行的第 3 列。');
+  await ck('#cancel');
+  await uploadCSV('name,X,Y,pop\r\n"港,湾",120,300,10\r\n航站,124,310,30');
   await ck('#accept');assert.equal(await ev(()=>doc.features.length),6);
   const extra=await ev(()=>{
    const raw=JSON.stringify(snapshot());loadProject(JSON.parse(raw));
