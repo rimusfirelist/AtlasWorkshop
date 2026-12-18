@@ -1,5 +1,7 @@
 # Atlas Workshop 绘图室 v1.1.0 · 随处创作
 
+本地开发快照提供 [CLI、MCP 与协作画布](automation/README.md)。[快照记录](SNAPSHOTS.md) 与正式版更新日志分开维护。
+
 [在线绘图室](https://rimusfirelist.github.io/AtlasWorkshop/) · [正式版下载与校验值](https://github.com/rimusfirelist/AtlasWorkshop/releases/latest) · [更新日志](CHANGELOG.md) · [图文手册](https://rimusfirelist.github.io/AtlasWorkshop/guide/)
 
 **随处创作 · Create Anywhere**　从作品库打开地图，在桌面与平板布局间切换。要换一台设备继续绘制，请先导出 `.atlas` 工程，再到另一台设备导入。

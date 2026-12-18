@@ -31,3 +31,5 @@ preview-password.txt
 *.pem
 *.pfx
 *.key
+.atlas-history/
+.atlas-*.tmp

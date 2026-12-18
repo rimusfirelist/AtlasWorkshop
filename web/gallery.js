@@ -288,9 +288,32 @@ window.atlasGallery=(()=>{
  root.ondrop=e=>{e.preventDefault();importFiles(Array.from(e.dataTransfer.files))};
  search.oninput=render;sort.onchange=render;
  $('galleryView').onclick=()=>{list=!list;putLocal('atlas.gallery.list',list);render()};
+ let collaboration='';
+ if(host)host.addEventListener('message',event=>{
+  const m=event.data;
+  if(m.type==='collaboration'){
+   collaboration=m.version;
+   inside('.galleryBar>b').textContent='Atlas Workshop · '+m.version;
+   refreshActions()
+  }
+  if(m.type==='collaborationResult')status(m.text)
+ });
+ function openCollaboration(){
+  const d=lessonDialog('本地协作','galleryOptions collaborationOptions');
+  const choose=(title,action,primary=false)=>button(d,title,()=>{
+   d.close();host.postMessage({cmd:'collaboration',action})
+  },primary?'action':'');
+  d.append(el('p','','选择独立的 .atlas 文件。协作画布会自动写回每次完成的编辑，并在文件旁保留快照。作品库中的地图请先导出副本。'));
+  choose('打开协作画布…','live',true);
+  d.append(el('h3','','连接 AI 助手'),el('p','','为助手选择专用文件夹，再将复制的 MCP 配置粘贴到客户端。读写模式允许修改该目录中的所有 .atlas 文件。'));
+  choose('复制只读配置…','readonly');
+  choose('复制读写配置…','config');
+  d.showModal()
+ }
  function secondary(parent,d){
   function option(name,fn){button(parent,name,()=>{d?.close();fn()})}
   option('打开工程…',()=>$('open').click());option('最近文件',recentFiles.show);
+  if(collaboration)option('本地协作…',openCollaboration);
   option('恢复草稿',()=>$('recover').click());option('示例工程',openExample);option('使用说明',openGuide);
   const labels=atlasDevice.desktopHost?['切换到触控布局','切换到桌面布局']:['切换到触控界面','切换到桌面端界面'];
   if(atlasDevice.canSwitch)option(labels[Number(atlasDevice.touch)],()=>{

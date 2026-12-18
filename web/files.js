@@ -138,6 +138,7 @@ function resumePath(s){
 function snapshot(){return packEpochs({...doc,comparison:comparisonState(),pendingPath:pendingPath(),workspaces:saveProjectSpaces(),format:'AtlasWorkshop/3',view:[view.x,view.y,W/view.s,H/view.s],focus:scope})}
 function loadProject(next,restored=false,startup=false){
  const {pendingPath:path,comparison:secondView,...o}=checkDocument(next);
+ window.atlasSession?.detach();
  if(!startup&&pendingAuto)writeDraft(snapshot(),nextSave);
  clearTimeout(pendingAuto);pendingAuto=0;nextSave++;pathRevision++;resetWorkspace();resetViews(secondView);resetBrushSession();foldedRegions.clear();
  clearTimeout(toastId);$('notice').textContent='';cursor=null;closeShelf();

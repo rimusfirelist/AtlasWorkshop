@@ -13,6 +13,17 @@ function coverageOf(f,layers){
 function overlappingArea(a,b){
  return !!(a.length&&b.length&&overlaps(bounds(a),bounds(b))&&bool(a,b,'keep').length)
 }
+function fillInlandWater(fill){
+ const layers=new Map(doc.layers.map(l=>[l.id,l]));
+ const lakes=new Set(doc.features.filter(f=>coverageOf(f,layers)==='water'&&overlappingArea(f.rings,fill)));
+ if(!lakes.size)return doc.features;
+ return doc.features.flatMap(f=>{
+  if(!lakes.has(f))return [f];
+  const l=layers.get(keyOf(f));
+  if(f.hide||f.locked||!l?.visible||l.locked)throw Error('请先显示并解锁相交的湖面');
+  const rings=bool(f.rings,fill,'cut');return rings.length?[{...f,rings}]:[]
+ })
+}
 function protectedRegion(r){return chain(r.id).some(q=>q.locked||q.hide)}
 function geometryEqual(a,b){
  return a===b||(!bool(a,b,'cut').length&&!bool(b,a,'cut').length)

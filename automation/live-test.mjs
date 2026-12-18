@@ -1,0 +1,56 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import {tmpdir} from 'node:os';
+import assert from 'node:assert/strict';
+import {connect} from './live.mjs';
+import {Atlas} from './runtime.mjs';
+const root=fs.mkdtempSync(path.join(tmpdir(),'atlas-live-'));
+const file='双湾.atlas',atlas=new Atlas(root),output=process.argv[2];
+const call=(m,a={})=>atlas.run(m,{file,...a});
+let live;
+try{
+ const {revision}=await call('create',{example:'coast'});
+ live=await connect(path.join(root,file),true);
+ const {page,tick}=live,errors=[];
+ page.setDefaultTimeout(5500);
+ page.on('pageerror',e=>errors.push(e.message));
+ const evalPage=fn=>page.evaluate(fn);
+ await page.locator('.lessonNote').getByText('收起').click();
+ const operations=[{op:'ridge',id:'added',pts:[[772,184],[810,209],[852,197],[887,211]],r:24,steep:.8,high:[.3,.8,.95,.4]},
+ {op:'river',id:'creek',pts:[[818,225],[826,241],[818,254],[828,266],[847,285],[847,310],[858,318],[860,335]],width:4}];
+ const link=await call('apply',{revision,operations,label:'东岬 · 增补山脊与溪流'});
+ await tick();
+ assert.ok(await evalPage(()=>!!feature('added')&&!!feature('creek')));
+ await page.click('#syncButton');
+ await page.click('.syncAction');
+ const canvas=await page.locator('#stage').boundingBox();
+ await page.mouse.move(canvas.x+90,canvas.y+200);await page.mouse.down();
+ await page.mouse.move(canvas.x+242,canvas.y+344,{steps:7});await page.mouse.up();
+ await tick();
+ const locks=(await call('inspect')).locks;
+ assert.equal(locks.length,1);
+ const [x,y,w,h]=locks[0].box;
+ await assert.rejects(call('apply',{revision:link.revision,operations:[{op:'label',text:'禁止',at:[x+w/2,y+h/2]}],label:'触及保护区'}),/受保护区域/);
+ await page.click('#syncButton');
+ await page.waitForTimeout(550);
+ if(output)await page.screenshot({path:path.join(output,'live.png')});
+ await page.click('#syncButton');
+ await page.click('#undo');
+ await tick();
+ assert.ok(!await evalPage(()=>!!feature('added')||!!feature('creek')));
+ assert.equal((await call('query',{id:'creek'})).total,0);
+ await page.click('#redo');await tick();
+ assert.equal((await call('query',{id:'creek'})).total,1);
+ await evalPage(()=>addObject({type:'label',text:'人工作品',x:450,y:501,size:12}));
+ await tick();
+ assert.equal((await call('query',{name:'人工作品'})).total,1);
+ const head=await call('inspect');
+ await evalPage(()=>addObject({type:'marker',icon:'city',text:'未写入',x:550,y:444}));
+ const racing=await call('apply',{revision:head.revision,operations:[{op:'label',text:'磁盘先写',at:[755,180]}],label:'同时写入'});
+ await assert.rejects(tick(),/同时/);
+ assert.equal((await call('inspect')).revision,racing.revision);
+ assert.equal((await call('query',{name:'未写入'})).total,0);
+ assert.ok(await evalPage(()=>doc.features.some(f=>f.text==='未写入')));
+ assert.deepEqual(errors,[]);
+ console.log('PASS external edit / lock rectangle / human undo + redo / manual save / concurrent edit')
+}finally{if(live)await live.close();await atlas.close()}

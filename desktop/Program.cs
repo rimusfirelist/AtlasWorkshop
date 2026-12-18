@@ -65,7 +65,7 @@ sealed class Workspace : Form
     }
     public Workspace(string[] args)
     {
-        Text="Atlas Workshop v1.1.0  ·  绘图室";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
+        Text=$"Atlas Workshop {Application.ProductVersion}  ·  绘图室";MinimumSize=new Size(920,640);ClientSize=new Size(1480,960);
         verify=args.Contains("--verify");
         paintWorkspace=args.Contains("--paint");
         source=args.FirstOrDefault(p=>p.EndsWith(".atlas",StringComparison.OrdinalIgnoreCase));
@@ -191,9 +191,20 @@ sealed class Workspace : Form
                 case "ready":
                     if(ready)return;
                     ready=true;
+#if ATLAS_AUTOMATION
+                    if(Collaboration.Available)Send(new{type="collaboration",version=Application.ProductVersion});
+#endif
                     if(source!=null)await OpenProject(source,paintWorkspace);
                     if(verify)await Verify();
                     break;
+#if ATLAS_AUTOMATION
+                case "collaboration":
+                    if(!verify&&ready){
+                        var result=await Collaboration.Run(this,obj.GetProperty("action").GetString());
+                        if(!IsDisposed&&result!=null)Send(new{type="collaborationResult",text=result});
+                    }
+                    break;
+#endif
                 case "recentList":SendRecent();break;
                 case "recentRemove":
                     recent.Remove(obj.GetProperty("id").GetString()??"");SendRecent();break;
@@ -262,6 +273,20 @@ sealed class Workspace : Form
         }
         Log("Screen: "+screen);
         if(screen!=(source==null?"\"library\"":"\"editor\"")){Log("Unexpected start screen");Close();return;}
+#if ATLAS_AUTOMATION
+        if(source==null&&Collaboration.Available){
+            var actions=await web.ExecuteScriptAsync("""
+                (()=>{
+                  if(document.documentElement.classList.contains('touch'))document.getElementById('galleryMore').click();
+                  const list=[...document.querySelectorAll('.galleryOther button, .galleryOptions button')];
+                  list.find(b=>b.textContent==='本地协作…')?.click();
+                  return document.querySelectorAll('dialog.collaborationOptions[open] > button').length;
+                })()
+                """);
+            Log("Collaboration actions: "+actions);
+            if(actions!="3"){Log("Missing collaboration entry");Close();return;}
+        }
+#endif
         await using var output=File.Create(Path.Combine(AppContext.BaseDirectory,"check.png"));
         await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,output);
         Log("OK");Close();
