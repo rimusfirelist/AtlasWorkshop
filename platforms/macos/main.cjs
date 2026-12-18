@@ -79,10 +79,21 @@ function create(){
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',event=>event.preventDefault());
  win.once('ready-to-show',()=>win.show());
- win.on('close',event=>{
-  if(saving){event.preventDefault();return}
-  if(dirty&&dialog.showMessageBoxSync(win,{message:'有未保存的修改，关闭绘图室？',
-   buttons:['继续编辑','放弃修改并关闭'],defaultId:0,cancelId:0,type:'warning'})!==1)event.preventDefault();
+ let backingUp=false,approved=false;
+ win.on('close',async event=>{
+  if(approved)return;
+  if(saving||backingUp){event.preventDefault();return}
+  if(!dirty)return;
+  event.preventDefault();
+  if(dialog.showMessageBoxSync(win,{message:'将未保存的修改备份到「恢复的」后关闭？已保存作品不受影响。',
+   buttons:['继续编辑','备份并关闭'],defaultId:0,cancelId:0,type:'question'})!==1)return;
+  backingUp=true;
+  try{approved=await win.webContents.executeJavaScript('window.atlasBackupOnExit()')===true}
+  catch{approved=false}
+  finally{backingUp=false}
+  if(!win||win.isDestroyed())return;
+  if(approved)win.close();
+  else dialog.showMessageBoxSync(win,{message:'备份未完成，画布仍然打开。请先另存工程。',type:'warning'})
  });
  win.on('closed',()=>{win=null});
  win.loadURL(editor);

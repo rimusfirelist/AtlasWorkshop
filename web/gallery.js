@@ -1,12 +1,23 @@
 'use strict';
-// The library indexes the latest local revision of each project. Disk files stay independent.
+// Saved works and replaceable recovery copies are separate library views.
 window.atlasGallery=(()=>{
  const root=$('gallery'),grid=$('galleryGrid'),search=$('gallerySearch'),sort=$('gallerySort');
  const select=$('gallerySelect'),batch=$('galleryBatch'),resume=$('galleryResume'),files=$('galleryFiles');
  const inside=sel=>root.querySelector(sel);
- const prefs='atlas.gallery.v1',selectedIds=new Set(),filters={all:'全部作品',stars:'收藏',archive:'已归档'};
+ const prefs='atlas.gallery.v1',selectedIds=new Set(),filters={all:'全部作品',stars:'收藏',archive:'已归档',recovery:'恢复的'};
  let meta=readLocal(prefs,{}),items=[],filter='all',selecting=false,sequence=0,current=false,saving=Promise.resolve(true);
- let list=readLocal('atlas.gallery.list',false),busy=false,activeKey=null,lastSaved=-1;
+ let list=readLocal('atlas.gallery.list',false),busy=false,activeKey=null;
+ const saveHere=button(inside('.galleryTools'),'保存到作品库',async()=>{
+  if(!current||busy)return;
+  saveHere.disabled=true;
+  try{
+   if(await saveToLibrary()){
+    saveHere.hidden=true;filter=preference(doc.projectId).archived?'archive':'all';search.value='';
+    await refresh('已保存到作品库')
+   }
+  }finally{saveHere.disabled=false}
+ });
+ saveHere.id='gallerySave';saveHere.hidden=true;
  const status=t=>inside('.galleryStatus').textContent=t;
  const home=button(document.querySelector('header'),'作品库',()=>show(),'homeKey');
  document.querySelector('.brand').after(home);
@@ -24,12 +35,13 @@ window.atlasGallery=(()=>{
   if(root.open)root.close();
   grid.replaceChildren();resize();requestPaint()
  }
- function saved(key,stamp){activeKey=key;lastSaved=stamp}
+ function saved(key){activeKey=key}
  function loaded(){
-  activeKey=null;current=true;close();
-  // Opening an older exported file must not supersede a newer local autosave.
-  const stamp=nextSave;
-  saving=Promise.resolve().then(()=>stamp===nextSave?writeDraft(snapshot(),stamp,true):true)
+  activeKey=null;current=true;close();saving=Promise.resolve(true)
+ }
+ function recover(){
+  if(root.open)chooseFilter('recovery');
+  else show(false,'recovery')
  }
  function back(){
   if(selecting){selectionMode(false);return true}
@@ -47,17 +59,15 @@ window.atlasGallery=(()=>{
    if(selecting&&key==='a')pickAll()
   }
  };
- async function show(startup=false){
+ async function show(startup=false,section='all'){
   if(root.open||gesture)return;
   window.atlasTouch?.close();
   const token=++sequence;
   selectedIds.clear();selecting=false;select.textContent='选择';
-  filter='all';search.value='';batch.hidden=true;resume.hidden=!current;
+  filter=section;search.value='';batch.hidden=true;resume.hidden=!current;
+  saveHere.hidden=!current||!dirty||!!window.atlasSession;
   refreshActions();root.showModal();root.focus();status('正在读取本机作品…');
-  if(!startup&&current&&lastSaved!==nextSave&&(dirty||pendingAuto)){
-   clearTimeout(pendingAuto);pendingAuto=0;
-   saving=writeDraft(snapshot(),nextSave);
-  }
+  saving=!startup&&current&&dirty?backupNow(true):Promise.resolve(true);
   const ok=await saving;
   if(sequence!==token||!root.open)return;
   await refresh();if(!ok)status('作品未能暂存。请返回画布，将工程另存为本地文件。')
@@ -66,10 +76,15 @@ window.atlasGallery=(()=>{
  async function refresh(message=''){
   const token=++sequence;
   try{
-   const base=await db(),versions=await draftRead(base.transaction('versions').objectStore('versions').getAll());
+   const base=await db(),tx=base.transaction(['versions','drafts']);
+   const [versions,legacy]=await Promise.all([draftRead(tx.objectStore('versions').getAll()),draftRead(tx.objectStore('drafts').get('recent'))]);
    if(!root.open||sequence!==token)return;
    const latest=new Map();
-   for(const v of versions)if(!latest.has(v.project)||v.time>=latest.get(v.project).time)latest.set(v.project,v);
+   for(const v of versions){
+    const key=(v.mode||'saved')+':'+v.project;
+    if(!latest.has(key)||v.time>=latest.get(key).time)latest.set(key,v)
+   }
+   if(legacy)latest.set('recent',{key:'recent',mode:'recovery',project:legacy.projectId||'legacyrecent',title:legacy.title||'旧版草稿',time:0});
    items=Array.from(latest.values());meta=readLocal(prefs,{});status(message);render()
   }catch{
    if(root.open){items=[];render();status('本机存储不可用。仍可创建或打开文件，请主动保存工程。')}
@@ -83,6 +98,7 @@ window.atlasGallery=(()=>{
   catch{status('未能保存作品分类，请检查本机存储。')}
  }
  function matches(item){
+  if(filter==='recovery'||item.mode==='recovery')return filter==='recovery'&&item.mode==='recovery';
   const p=preference(item.project);
   if(filter==='archive')return p.archived;
   if(p.archived)return false;
@@ -106,9 +122,11 @@ window.atlasGallery=(()=>{
   const nav=$('galleryFilters');nav.replaceChildren();
   for(const [key,name] of Object.entries(choices)){
    const b=button(nav,name,()=>chooseFilter(key),key===filter?'on':'');
-   b.prepend(svgIcon(({all:'cards',stars:'star',archive:'archive'})[key]||'layers'));
+   b.prepend(svgIcon(({all:'cards',stars:'star',archive:'archive',recovery:'undo'})[key]||'layers'));
    b.setAttribute('aria-pressed',String(filter===key));
   }
+  const recovering=filter==='recovery';
+  hint.textContent=recovering?'每个工程只保留最后一份恢复备份。编辑中每 5 分钟更新，离开时再备份。打开后请手动保存。':'手动保存和导入的作品只保存在本机。建议另存 .atlas 文件作为备份。';
   const results=filtered(),learn=filter==='all'&&!search.value&&!selecting;
   inside('.galleryBrowse h2').textContent=learn&&!results.length?'开始绘制':choices[filter]+'  ·  '+results.length;
   $('galleryLearn').hidden=!learn;
@@ -124,7 +142,7 @@ window.atlasGallery=(()=>{
     icon.append(svgIcon('openMap'));file.append(icon,el('strong','','打开工程'),el('small','','.atlas  /  .json'))
    }
   }
-  if(!results.length&&!learn)grid.append(el('p','galleryEmpty',search.value?'没有找到匹配的作品。':'这里还没有作品。'));
+  if(!results.length&&!learn)grid.append(el('p','galleryEmpty',search.value?'没有找到匹配的作品。':recovering?'没有待恢复的修改。':'这里还没有作品。'));
   renderBatch()
  }
  const queue=[];
@@ -148,13 +166,15 @@ window.atlasGallery=(()=>{
     const thumb=queue.shift(),v=thumb.record;
     if(!thumb.isConnected)continue;
     try{
-     const cacheKey='cover:'+v.project,cache=await read(cacheKey);
+     const cacheKey=(v.mode==='recovery'?'restore-cover:':'cover:')+v.project,cache=await read(cacheKey);
      if(!thumb.isConnected)continue;
      if(cache?.key===v.key){thumb.src=cache.src;continue}
      const map=await read(v.key);
      if(!map||!thumb.isConnected)continue;
      const src=cover(map);thumb.src=src;
-     const base=await db();base.transaction('drafts','readwrite').objectStore('drafts').put({src,key:v.key},cacheKey);
+     const base=await db();if(!thumb.isConnected)continue;
+     const tx=base.transaction('drafts','readwrite'),store=tx.objectStore('drafts'),q=store.getKey(v.key);
+     q.onsuccess=()=>{if(q.result)store.put({src,key:v.key},cacheKey)};
     }catch{thumb.alt='缩略图暂不可用'}
     await new Promise(r=>setTimeout(r,12))
    }
@@ -168,9 +188,10 @@ window.atlasGallery=(()=>{
   const label=el('div','galleryLabel'),date=new Date(v.time);
   const name=el('strong','',v.title);name.title=v.title;
   const dims=v.extent?v.extent.map(n=>+n.toFixed(1)).join(' × ')+'  ·  ':'';
-  label.append(name,el('small','',dims+date.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})));
+  const detail=v.mode==='recovery'?(v.time?'备份于 '+date.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'旧版草稿'):dims+date.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'});
+  label.append(name,el('small','',detail));
   open.append(thumb,label);open.setAttribute('aria-label','打开 '+v.title);
-  if(p.star)thumb.append(el('span','galleryStar','★'));
+  if(p.star&&v.mode!=='recovery')thumb.append(el('span','galleryStar','★'));
   if(selecting)thumb.append(el('span','galleryCheck',selectedIds.has(v.project)?'✓':''));
   if(!selecting){
    const b=button(card,'•••',()=>manage(v),'galleryDots');b.setAttribute('aria-label','管理 '+v.title);
@@ -195,8 +216,13 @@ window.atlasGallery=(()=>{
    const data=await read(v.key);
    if(!root.open||sequence!==token)return;
    if(!data)throw Error();
-   guard(()=>{loadProject(data);saved(v.key,nextSave)})
-  }catch{status('此版本未能打开，请在「恢复草稿」中选择另一版。')}
+   const enter=()=>{
+    if(v.key==='recent'&&!data.projectId)data.projectId=v.project;
+    loadProject(data,v.mode==='recovery');saved(v.key);
+    if(v.mode==='recovery')backupStamp=nextSave
+   };
+   if(backupStamp===nextSave)enter();else guard(enter)
+  }catch{status('此版本未能打开，请查看「恢复的」或磁盘备份。')}
  }
  function selectionMode(on){
   selecting=on;selectedIds.clear();select.textContent=on?'完成':'选择';render()
@@ -214,10 +240,11 @@ window.atlasGallery=(()=>{
   batch.hidden=!selecting;if(!selecting)return;
   batch.replaceChildren(el('b','',selectedIds.size+' 项'));
   button(batch,'全选',pickAll);
-  for(const [label,fn] of [['分组',()=>group([...selectedIds])],['收藏',()=>update(selectedIds,{star:true})],
+  if(filter!=='recovery')for(const [label,fn] of [['分组',()=>group([...selectedIds])],['收藏',()=>update(selectedIds,{star:true})],
    [filter==='archive'?'恢复':'归档',()=>update(selectedIds,{archived:filter!=='archive'})]]){
    button(batch,label,fn).disabled=!selectedIds.size
   }
+  button(batch,'永久删除…',()=>confirmDelete(filtered().filter(v=>selectedIds.has(v.project))),'galleryDanger').disabled=!selectedIds.size
  }
  function group(ids){
   modal('整理到分组',box=>{
@@ -237,17 +264,89 @@ window.atlasGallery=(()=>{
    value.title=name;
    const active=!copy&&current&&v.key===activeKey;
    if(active){
-    change({title:name},'作品重命名');clearTimeout(pendingAuto);pendingAuto=0
+    change({title:name},'作品重命名')
    }
-   if(!await writeDraft(active?snapshot():value,active?nextSave:null))throw Error();
+   const ok=active?await saveToLibrary():await writeDraft(value,null,'saved');
+   if(!ok)throw Error();
    await refresh(copy?'已创建独立副本':'已更新本机作品名称')
   }catch{status('写入失败，原版本仍在。请检查本机存储。')}
+  finally{busy=false}
+ }
+ async function removeRecords(records,recoveryOnly){
+  if(busy)return;
+  busy=true;
+  const ids=new Set(records.map(v=>v.project));
+  try{
+   const base=await db(),tx=base.transaction(['versions','drafts'],'readwrite');
+   const versions=tx.objectStore('versions'),drafts=tx.objectStore('drafts');
+   const query=versions.getAll();
+   query.onsuccess=()=>{
+    for(const r of query.result)if(ids.has(r.project)&&(!recoveryOnly||r.mode==='recovery')){
+     versions.delete(r.key);drafts.delete(r.key)
+    }
+    for(const key of ids){
+     drafts.delete('restore-cover:'+key);
+     if(!recoveryOnly)drafts.delete('cover:'+key)
+    }
+    if(records.some(v=>v.key==='recent'))drafts.delete('recent')
+   };
+   await finishStore(tx);
+   if(!recoveryOnly){
+    const next={...readLocal(prefs,{})};
+    for(const key of ids)delete next[key];
+    meta=next;putLocal(prefs,next)
+   }
+   if(current&&ids.has(doc.projectId)&&(!recoveryOnly||dirty||records.some(v=>v.key===activeKey))){
+    stopBackup();current=false;activeKey=null;resume.hidden=saveHere.hidden=true;
+    dirty=false;loadProject(blank(),false,true);host?.postMessage({cmd:'dirty',value:false})
+   }
+   selectedIds.clear();selecting=false;select.textContent='选择';
+   await refresh('已永久删除 '+records.length+' 项')
+  }catch{status('删除未完成，请重新打开作品库并核对。')}
+  finally{busy=false}
+ }
+ function confirmDelete(records){
+  if(!records.length||busy)return;
+  const recoveryOnly=records.every(v=>v.mode==='recovery');
+  const subject=records.length===1?'「'+records[0].title+'」':records.length+' 项';
+  modal('永久删除'+(recoveryOnly?'恢复备份':'作品'),box=>{
+   note(box,'将永久删除'+subject+(recoveryOnly?'的恢复备份，保留已保存的作品。':'及其在本机作品库中的所有版本、恢复备份和缩略图。'));
+   box.append(el('p','deleteWarning','此操作无法撤销。磁盘上独立的工程文件不受影响。'));
+   if(current&&records.some(v=>v.project===doc.projectId)&&(!recoveryOnly||dirty))
+    note(box,'对应的画布将一并关闭。');
+   return()=>removeRecords(records,recoveryOnly)
+  },'永久删除');
+  $('cancel').focus()
+ }
+ async function promote(v){
+  if(busy)return;
+  busy=true;
+  try{
+   const data=await read(v.key);if(!data)throw Error();
+   const same=current&&activeKey===v.key;
+   if(!data.projectId)data.projectId=v.project;
+   const ok=same?await saveToLibrary():await writeDraft(data,null,'saved',true);
+   if(!ok)throw Error();
+   if(v.key==='recent'){
+    const base=await db(),tx=base.transaction('drafts','readwrite');
+    tx.objectStore('drafts').delete('recent');await finishStore(tx)
+   }
+   filter=preference(v.project).archived?'archive':'all';search.value='';await refresh('已保存到作品库')
+  }catch{status('未能写入作品库，请导出副本。')}
   finally{busy=false}
  }
  function manage(v){
   if(!root.open||document.querySelector('dialog[open]:not(#gallery)'))return;
   const p=preference(v.project),box=lessonDialog(v.title,'galleryOptions');
   function option(title,fn){button(box,title,()=>{box.close();fn()})}
+  if(v.mode==='recovery'){
+   option('恢复到画布',()=>enterProject(v));
+   option('保存到作品库',()=>{
+    if(items.some(o=>o.project===v.project&&o.mode!=='recovery'))
+     modal('更新已保存作品',a=>{note(a,'用这份恢复备份替换库中的已保存版本？');return()=>promote(v)},'更新作品');
+    else promote(v)
+   })
+  }else{
   option('重命名',()=>modal('重命名本机作品',a=>{
    const input=field(a,'名称',v.title,'text',null,{maxLength:120});
    return()=>{if(!input.value.trim())throw Error('请输入名称');revise(v,input.value.trim(),false)}
@@ -255,13 +354,15 @@ window.atlasGallery=(()=>{
   option('复制副本',()=>revise(v,v.title+' 副本',true));
   option(p.star?'取消收藏':'收藏',()=>update([v.project],{star:!p.star}));
   option('移至分组…',()=>group([v.project]));
+  }
   option('导出工程副本',async()=>{
    try{
     const data=await read(v.key);if(!data)throw Error();
     download(JSON.stringify(data),'application/json',v.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,100)+'.atlas')
    }catch{status('导出失败，请重新打开作品')}
   });
-  option(p.archived?'从归档恢复':'归档',()=>update([v.project],{archived:!p.archived}));
+  if(v.mode!=='recovery')option(p.archived?'从归档恢复':'归档',()=>update([v.project],{archived:!p.archived}));
+  button(box,'永久删除…',()=>{box.close();confirmDelete([v])},'galleryDanger');
   box.showModal()
  }
  async function importFiles(input){
@@ -272,7 +373,7 @@ window.atlasGallery=(()=>{
     try{
      const value=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
      checkDocument(structuredClone(value));value.projectId=id();
-     if(await writeDraft(value,null))added++;else failed++
+     if(await writeDraft(value,null,'saved'))added++;else failed++
     }catch{failed++}
    }
    filter='all';search.value='';await refresh('已导入 '+added+' 份独立副本'+(failed?'，'+failed+' 份读取失败':''))
@@ -313,8 +414,9 @@ window.atlasGallery=(()=>{
  function secondary(parent,d){
   function option(name,fn){button(parent,name,()=>{d?.close();fn()})}
   option('打开工程…',()=>$('open').click());option('最近文件',recentFiles.show);
+  if(d&&current&&dirty&&!window.atlasSession)option('保存到作品库',()=>saveHere.click());
   if(collaboration)option('本地协作…',openCollaboration);
-  option('恢复草稿',()=>$('recover').click());option('示例工程',openExample);option('使用说明',openGuide);
+  option('示例工程',openExample);option('使用说明',openGuide);
   const labels=atlasDevice.desktopHost?['切换到触控布局','切换到桌面布局']:['切换到触控界面','切换到桌面端界面'];
   if(atlasDevice.canSwitch)option(labels[Number(atlasDevice.touch)],()=>{
    window.atlasTouch.setMode(!atlasDevice.touch);
@@ -338,7 +440,7 @@ window.atlasGallery=(()=>{
  }
  show(true);
  document.body.classList.remove('starting');
- return {show,loaded,back,status,saved}
+ return {show,loaded,back,status,saved,recover}
 })();
 // A native file-open request must win over the initial library screen.
 if(host){host.postMessage({cmd:'driver',value:tablet.driver});host.postMessage({cmd:'ready'})}

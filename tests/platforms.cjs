@@ -76,10 +76,16 @@ async function android(b){
  assert.equal(await p.evaluate(()=>AtlasFiles.name),'三角洲.atlas');
  await p.evaluate(()=>{AtlasFiles.done=false;atlasWriteResult(false)});
  assert(await p.evaluate(()=>dirty));
+ assert.equal(await p.evaluate(async()=>draftRead((await db()).transaction('versions').objectStore('versions').count())),0);
  await p.evaluate(()=>$('save').click());
  await p.waitForFunction(()=>AtlasFiles.done);
  await p.evaluate(()=>atlasWriteResult(true));
+ await p.waitForFunction(()=>!dirty&&!AtlasFiles.changed,null,{timeout:5000});
  assert(await p.evaluate(()=>!dirty&&!AtlasFiles.changed));
+ assert.deepEqual(await p.evaluate(async()=>{
+  const versions=(await db()).transaction('versions').objectStore('versions');
+  return (await draftRead(versions.getAll())).map(v=>[v.mode,v.title])
+ }),[['saved','三角洲']]);
  const result=await p.evaluate(async()=>{
   AtlasFiles.done=false;
   const bytes=Uint8Array.from({length:480321},(_,i)=>i%251);

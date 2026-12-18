@@ -20,7 +20,8 @@ sealed class Workspace : Form
     readonly Tablet tablet=new();
     readonly string? source;
     readonly bool verify,paintWorkspace;
-    bool dirty,ready;
+    bool dirty,ready,exitApproved;
+    TaskCompletionSource<bool>? closingBackup;
     string? driver;
     string? lastPath;
     readonly RecentFiles recent=new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtlasWorkshop"));
@@ -85,7 +86,23 @@ sealed class Workspace : Form
         Controls.Add(web);Shown+=Init;FormClosed+=(_,_)=>{tablet.Dispose();web.Dispose();};
         Activated+=(_,_)=>SetTabletFocus(true);
         Deactivate+=(_,_)=>SetTabletFocus(false);
-        FormClosing+=(_,e)=>{if(!verify&&dirty&&MessageBox.Show(this,"还有未保存的修改。仍要关闭吗？","绘图室",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)e.Cancel=true;};
+        FormClosing+=OnWorkshopClosing;
+    }
+    async void OnWorkshopClosing(object? sender,FormClosingEventArgs e)
+    {
+        if(verify||exitApproved||!dirty)return;
+        e.Cancel=true;
+        if(closingBackup!=null||MessageBox.Show(this,"将未保存的修改备份到「恢复的」后关闭？已保存作品不受影响。","绘图室",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        closingBackup=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try{
+            Send(new{type="backupExit"});
+            exitApproved=await closingBackup.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        catch(Exception ex){Log(ex.Message);}
+        finally{closingBackup=null;}
+        if(IsDisposed)return;
+        if(exitApproved)Close();
+        else MessageBox.Show(this,"备份未完成，画布仍然打开。请先另存工程。","绘图室");
     }
     void Send(object data)=>web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data));
     void SendRecent()=>Send(new{type="recent",items=recent.Read().Select(i=>new{
@@ -228,6 +245,7 @@ sealed class Workspace : Form
                         Remember(file.Path);
                     break;
                 case "dirty":dirty=obj.GetProperty("value").GetBoolean();break;
+                case "backupExit":closingBackup?.TrySetResult(obj.GetProperty("ok").GetBoolean());break;
                 case "driver":
                     SelectDriver(obj.GetProperty("value").GetString());break;
                 case "save":

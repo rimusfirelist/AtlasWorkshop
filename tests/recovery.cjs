@@ -1,0 +1,71 @@
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
+ try{
+  const p=await b.newPage({offline:true,viewport:{width:1360,height:880}});
+  p.setDefaultTimeout(7000);
+  const ev=fn=>p.evaluate(fn),errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(pathToFileURL(path.resolve('web/index.html')).href);
+  await p.locator('#galleryQuick').click();
+  await p.clock.install({time:new Date('2026-04-12T01:00:00Z')});
+  const records=()=>ev(async()=>{
+   const t=(await db()).transaction(['versions','drafts']);
+   const [rows,keys]=await Promise.all([draftRead(t.objectStore('versions').getAll()),draftRead(t.objectStore('drafts').getAllKeys())]);
+   return {saved:rows.filter(v=>v.mode==='saved').map(v=>v.title),recovery:rows.filter(v=>v.mode==='recovery').map(v=>v.title),keys}
+  });
+  await ev(()=>change({title:'first'}));
+  await p.clock.fastForward(243000);
+  await ev(()=>change({title:'second'}));
+  assert.equal((await records()).keys.length,0);
+  await p.clock.fastForward(58000);await ev(()=>backupJob);
+  assert.deepEqual((await records()).recovery,['second']);
+  await ev(()=>change({title:'third'}));
+  await p.clock.fastForward(301000);await ev(()=>backupJob);
+  let r=await records();assert.deepEqual(r.recovery,['third']);assert.equal(r.keys.length,1);
+  assert.deepEqual(r.saved,[]);
+  await ev(()=>saveToLibrary());
+  const saved=await records();assert.deepEqual(saved.saved,['third']);assert.deepEqual(saved.recovery,[]);
+  await ev(()=>change({title:'unsaved'}));
+  await ev(()=>atlasGallery.show());
+  r=await records();assert.deepEqual(r.saved,['third']);assert.deepEqual(r.recovery,['unsaved']);
+  await p.getByRole('button',{name:'打开 third',exact:true}).click();
+  assert.equal(await ev(()=>doc.title),'third');
+  await ev(()=>atlasGallery.show());
+  await p.getByRole('button',{name:'恢复的',exact:true}).click();
+  await p.getByRole('button',{name:'打开 unsaved',exact:true}).click();
+  assert.ok(await ev(()=>dirty&&doc.title==='unsaved'));
+  await ev(()=>change({title:'at exit'}));
+  assert.equal(await ev(()=>window.atlasBackupOnExit()),true);
+  assert.deepEqual((await records()).recovery,['at exit']);
+  await ev(()=>atlasGallery.show());
+  const del=async title=>{
+   await p.getByRole('button',{name:'管理 '+title,exact:true}).click();
+   await p.getByRole('button',{name:'永久删除…',exact:true}).click();
+   await p.click('#accept');await p.waitForFunction(()=>!document.querySelector('.galleryCard'));
+  };
+  await p.getByRole('button',{name:'恢复的',exact:true}).click();
+  await del('at exit');
+  assert.deepEqual((await records()).saved,['third']);
+  await p.getByRole('button',{name:'全部作品',exact:true}).click();
+  await del('third');
+  await p.clock.fastForward(321000);
+  assert.deepEqual((await records()).keys,[]);
+  assert.ok(await ev(()=>!dirty&&$('galleryResume').hidden));
+  await p.click('#galleryQuick');
+  await ev(()=>{window.showSaveFilePicker=async()=>{throw new DOMException('cancel','AbortError')};change({title:'cancelled'})});
+  await ev(()=>$('save').onclick());
+  assert.equal((await records()).saved.length,0);
+  await ev(()=>{window.showSaveFilePicker=async()=>({name:'map.atlas',createWritable:async()=>({write:async()=>{},close:async()=>{}})})});
+  await ev(()=>$('save').onclick());
+  assert.deepEqual((await records()).saved,['cancelled']);
+  await ev(()=>{change({title:'replaced'});loadProject(blank('new map'))});
+  assert.deepEqual((await records()).recovery,['replaced']);
+  assert.equal(await ev(()=>dirty),false);
+  assert.deepEqual(errors,[]);
+  console.log('PASS 5-minute timer, single recovery, saved isolation, exit, recovery-only deletion, no resurrection, confirmed and cancelled saves');
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

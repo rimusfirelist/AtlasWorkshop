@@ -77,7 +77,7 @@ window.atlasTouch=(()=>{
    action(navigation,'作品库',()=>window.atlasGallery.show(),'cards');
    if(atlasDevice.desktopHost)action(navigation,'切换到桌面布局',()=>setMode(false),'grid');
    const grid=atlasDevice.desktopHost?navigation:row();
-   for(const [k,t,g] of [['new','新建地图','plus'],['open','打开工程','cards'],['save','保存工程','save'],['export','导出地图','export'],['recover','恢复草稿','undo'],['imageFile','置入参考图','eye']])
+   for(const [k,t,g] of [['new','新建地图','plus'],['open','打开工程','cards'],['save','保存工程','save'],['export','导出地图','export'],['saveLibrary','保存到作品库','save'],['recover','恢复的','undo'],['imageFile','置入参考图','eye']])
     action(grid,t,()=>$(k).click(),g);
    action(grid,'最近文件',recentFiles.show,'history');action(grid,'示例工程',openExample,'grid');
    action(grid,'图文说明',openGuide,'table');action(grid,'文档设置',documentDialog,'adjust');
@@ -300,7 +300,7 @@ window.atlasTouch=(()=>{
  },true);
  window.addEventListener('blur',stop);
  document.addEventListener('visibilitychange',()=>{
-  if(atlasDevice.touch&&document.hidden){stop();if(dirty&&pendingAuto){clearTimeout(pendingAuto);pendingAuto=0;writeDraft(snapshot(),nextSave)}}
+  if(atlasDevice.touch&&document.hidden)stop()
  });
  function shortcut(key){
   if(key==='tab'){

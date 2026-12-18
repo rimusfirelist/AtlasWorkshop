@@ -7,7 +7,10 @@ async function run(b,mac){
  const p=await b.newPage({hasTouch:true,viewport:{width:1366,height:835}}),errors=[];
  p.setDefaultTimeout(5000);p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
  await p.addInitScript(mac=>{
-  const host=new EventTarget();host.postMessage=m=>{if(m.cmd==='save')window.saved=m.data};
+  const host=new EventTarget();host.postMessage=m=>{
+   if(m.cmd==='save')window.saved=m.data;
+   if(m.cmd==='backupExit')window.backupResult=m.ok
+  };
   if(mac)window.atlasMac=host;
   else {window.chrome??={};Object.defineProperty(window.chrome,'webview',{value:host})}
  },mac);
@@ -70,8 +73,22 @@ async function run(b,mac){
  await key('Control+k');await p.getByLabel('界面布局').selectOption('touch');await click('#accept');await el('.padDock').waitFor();
  assert.deepEqual(await state(),current);
  await click('.padHome');await click('#galleryMore');await p.getByText('切换到桌面布局',{exact:true}).click();
+ await click('#galleryResume');
+ await ev(()=>host.dispatchEvent(new MessageEvent('message',{data:{type:'saved',name:'file.atlas'}})));
+ await p.waitForFunction(async()=>!!(await draftRead((await db()).transaction('versions').objectStore('versions').getAll())).find(v=>v.mode==='saved'));
  await p.reload();await el('#galleryQuick').waitFor();assert(await ev(()=>!atlasDevice.touch));
- assert.deepEqual(errors,[]);await p.close();console.log('PASS',mac?'mac bridge':'windows origin','tablet, touch, keyboard, mouse, layout, state, gallery')
+ await click('.galleryOpen');
+ await ev(()=>change({title:'退出测试'}));
+ if(mac)assert(await ev(()=>window.atlasBackupOnExit()));
+ else{
+  await ev(()=>host.dispatchEvent(new MessageEvent('message',{data:{type:'backupExit'}})));
+  await p.waitForFunction(()=>window.backupResult===true)
+ }
+ assert.deepEqual(await ev(async()=>{
+  const items=await draftRead((await db()).transaction('versions').objectStore('versions').getAll());
+  return [items.filter(v=>v.mode==='saved').length,items.filter(v=>v.mode==='recovery').map(v=>v.title)]
+ }),[1,['退出测试']]);
+ assert.deepEqual(errors,[]);await p.close();console.log('PASS',mac?'mac bridge':'windows origin','tablet, touch, keyboard, mouse, layout, state, gallery, exit')
 }
 (async()=>{
  const b=await chromium.launch({channel:'msedge'});

@@ -139,3 +139,8 @@ html:not(.touch) #galleryMore{display:none}
  #gallery .galleryOpen{transition:background-color .12s ease-out}
  .touch #gallery :is(.galleryOpen,.galleryDemo,.galleryBlank):active{scale:.98}
 }
+#gallery #gallerySave{color:var(--hot)}
+#gallery #galleryBatch .galleryDanger,.galleryOptions>button.galleryDanger{color:#ff9b90}
+.galleryOptions>button.galleryDanger{border-top:1px solid #ffffff1c;margin-top:4px}
+#modal:has(.deleteWarning) #accept{background:#a63535;color:white}
+.touch #gallery #gallerySave{display:none}

@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> choosing;
     private boolean multiple;
     private volatile boolean dirty;
+    private boolean closingBackup;
     private final Files files=new Files();
 
     private static boolean local(Uri uri) {
@@ -96,10 +97,14 @@ public final class MainActivity extends Activity {
     private void back(){
         view.evaluateJavascript("!!window.atlasTouch?.back()",handled->{
             if("true".equals(handled))return;
-            if(!dirty&&!files.busy()){finish();return;}
+            if(closingBackup||files.busy())return;
+            if(!dirty){finish();return;}
             new AlertDialog.Builder(this).setTitle("离开绘图室？")
-                .setMessage("工程尚未保存或正在写入。退出可能丢失修改。")
-                .setNegativeButton("继续编辑",null).setPositiveButton("退出",(d,w)->finish()).show();
+                .setMessage("将未保存的修改备份到「恢复的」后退出？已保存作品不受影响。")
+                .setNegativeButton("继续编辑",null).setPositiveButton("备份并退出",(d,w)->{
+                    closingBackup=true;
+                    view.evaluateJavascript("window.atlasBackupOnExit().then(ok=>AtlasFiles.backupDone(ok))",null);
+                }).show();
         });
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
@@ -137,6 +142,14 @@ public final class MainActivity extends Activity {
         private boolean picking;
         synchronized boolean busy(){return tmp!=null;}
         @JavascriptInterface public void setDirty(boolean value){dirty=value;}
+        @JavascriptInterface public void backupDone(boolean ok){
+            runOnUiThread(()->{
+                if(!closingBackup||isDestroyed())return;
+                closingBackup=false;
+                if(ok&&!busy())finish();
+                else android.widget.Toast.makeText(MainActivity.this,"备份未完成，请先另存工程。",android.widget.Toast.LENGTH_LONG).show();
+            });
+        }
         @JavascriptInterface public synchronized boolean begin(String name,long length){
             if(tmp!=null || length<1 || length>512L*1024*1024 || name==null ||
                 !name.matches("(?i)[^/\\\\\\p{Cntrl}]{1,240}\\.(atlas|png|svg|asc|json|geojson|csv)"))return false;

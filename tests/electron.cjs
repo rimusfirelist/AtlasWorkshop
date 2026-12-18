@@ -34,7 +34,18 @@ app.on('browser-window-created',(_,w)=>{
    await js("document.querySelector('.recentPick').click();true");
    await wait("doc.title==='群岛'&&!document.querySelector('dialog[open]')");
    assert(await js("!window.open('https://example.invalid/')"));
-   console.log('PASS Electron isolated preload, offline editor, project save and recent files');
+   await js("change({title:'退出备份'},'测试');true");
+   dialog.showMessageBoxSync=()=>1;
+   // Keep the test window open after the asynchronous backup handshake.
+   let closeAttempts=0;
+   const closing=new Promise(resolve=>w.on('close',event=>{
+    event.preventDefault();if(++closeAttempts===2)resolve()
+   }));
+   await new Promise(r=>setTimeout(r,150));
+   w.close();await closing;
+   await wait("(async()=>{const items=await draftRead((await db()).transaction('versions').objectStore('versions').getAll());return items.some(x=>x.mode==='recovery'&&x.title==='退出备份')&&items.some(x=>x.mode==='saved'&&x.title==='群岛')})()");
+   assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).title,'群岛');
+   console.log('PASS Electron isolated preload, project save, recent files and exit backup');
    clearTimeout(timer);app.exit(0);
   }catch(error){console.error(error);app.exit(1)}
  });

@@ -3,9 +3,9 @@
 const prefKey='atlas.interface.3',workspaceKey='atlas.panels.3';
 function readLocal(key,otherwise){try{return JSON.parse(localStorage.getItem(key))||otherwise}catch{return otherwise}}
 function putLocal(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{toast('界面偏好未写入本机')}}
-const defaultPrefs={theme:'charcoal',density:'normal',autosave:3,undo:50,reverse:false,tooltips:true,snapEnabled:true,snap:10,hints:true,preciseCursor:false};
+const defaultPrefs={theme:'charcoal',density:'normal',undo:50,reverse:false,tooltips:true,snapEnabled:true,snap:10,hints:true,preciseCursor:false};
 let prefs={...defaultPrefs,...readLocal(prefKey,{})};
-for(let [k,lo,hi] of [['undo',5,150],['autosave',1,60],['snap',2,40]])prefs[k]=clamp(+prefs[k]||defaultPrefs[k],lo,hi);
+for(let [k,lo,hi] of [['undo',5,150],['snap',2,40]])prefs[k]=clamp(+prefs[k]||defaultPrefs[k],lo,hi);
 function applyPreferences(){
  document.documentElement.dataset.theme=prefs.theme;document.documentElement.dataset.density=prefs.density;
  snapping=prefs.snapEnabled;$('hint').hidden=!prefs.hints;putLocal(prefKey,prefs)
@@ -31,7 +31,7 @@ function preferencesDialog(){
   note(p,'沿线绘图与节点编辑共用吸附距离。按 Shift 临时绕过吸附。');
   setting(p,'始终使用精确十字','preciseCursor','checkbox');
   note(p,'默认显示工具图标。开启大写锁定（Caps Lock）可临时改用精确十字，中心留空便于看清落点。');
-  p=page('文件与历史');setting(p,'暂存延迟 / 秒','autosave','number',{min:1,max:60});setting(p,'历史步数','undo','number',{min:5,max:150});note(p,'历史记录仅保留在本次会话，减少步数后下次编辑会按新上限裁剪。');
+  p=page('文件与历史');note(p,'每 5 分钟自动备份未保存的修改，离开工程时更新。每个工程只保留一份，见作品库 → 恢复的。');setting(p,'历史步数','undo','number',{min:5,max:150});note(p,'历史记录仅保留在本次会话，减少步数后下次编辑会按新上限裁剪。');
   p=page('数位板');const tabletSettings=tabletFields(p);
   button(list,'恢复默认值',()=>{if(mode)mode.value=atlasDevice.defaultTouch?'touch':'desktop';tabletSettings.reset();for(let [k,input] of Object.entries(read)){if(input.type==='checkbox')input.checked=defaultPrefs[k];else input.value=defaultPrefs[k]}});
   return()=>{tabletSettings.commit();for(let [k,input] of Object.entries(read))prefs[k]=input.read();applyPreferences();if(mode)window.atlasTouch.setMode(mode.read()==='touch');syncCursor();refresh()}

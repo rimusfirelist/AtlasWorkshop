@@ -104,7 +104,7 @@ const {chromium}=require('playwright'),path=require('node:path');
   const store=(await db()).transaction('versions').objectStore('versions'),items=await draftRead(store.getAll());
   return [items.filter(v=>v.project===first.projectId).length,items.filter(v=>v.project===second.projectId).length]
  });
- assert.deepEqual(saved,[5,1]);await ev(()=>$('recover').click());await p.selectOption('#fields select',{label:await p.locator('#fields option').filter({hasText:'另一张图'}).textContent()});await ck('#accept');
+ assert.deepEqual(saved,[1,1]);await ev(()=>$('recover').click());await ck('[aria-label="打开 另一张图"]');
  await p.waitForFunction(()=>doc.title==='另一张图'&&dirty);
  await ev(()=>{loadProject(exampleMap());fit()});await family('traffic');await draw('rail');await shot('traffic');
  await p.setViewportSize({width:970,height:630});await p.waitForTimeout(80);await ev(()=>fit());await family('ground');await draw('biome.草原');await shot('compact');
