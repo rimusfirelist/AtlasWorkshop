@@ -14,3 +14,10 @@
 4. 确认主分支提交，手动触发同一提交的 macOS 工作流。核对工作流 SHA、安装包内容和测试结果。用同一提交创建版本标签。不要移动已发布的标签。
 5. 创建 GitHub Release 草稿，只附 Windows x64 MSI、macOS 通用 PKG、Android APK 和完整编辑器 HTML，逐一比对 SHA-256 和大小。发布后检查匿名访问。
 6. 在已获取远端分支和标签的仓库中运行 `node platforms/publish-pages.cjs vX.Y.Z` 检查站点树，加 `--push` 同步网站。脚本从标签提取网页及许可，按版本更新静态资源地址，保留 gh-pages 历史。核对 Pages 构建状态及线上 `version.json`，使用公开网址运行 `tests/platforms.cjs` 和 `tests/tablets.cjs`，确认导出和回读。
+7. 每次正式发布后，在已授权更新的本机完成 Windows 安装版升级和数据验证。预览版单独维护。
+
+## 正式发布后的本机升级
+
+- 从 Windows 安装记录确认已安装版本及实际路径。核对正式版 MSI 的 SHA-256，保留原安装位置和快捷方式选择。若工作区仍有未保存的编辑，先保护这些修改，避免强制关闭。
+- 安装版通过 `installed.flag` 使用 `%LOCALAPPDATA%\AtlasWorkshop\View`。预览版通常使用程序旁的 `.atlas-local`，两者共用 `%LOCALAPPDATA%\AtlasWorkshop\recent-files.json`。升级前在仓库外备份安装版用户目录并校验。保留两套作品库，未经确认不要相互覆盖或合并。
+- 用发布的 MSI 在原目录升级，核对退出码、安装记录、程序版本与用户数据。启动安装版进入作品库，不自动打开工程。核对首选项、面板、工作区、最近文件和草稿，区分缩略图缓存与工程内容。发现差异时保留备份和当前数据，查明原因再处理。个人工程、备份和安装日志不得进入仓库或发行包。
