@@ -9,6 +9,7 @@ const atlasDevice=(()=>{
  // A desktop window can have a coarse pointer or become short on high-DPI screens.
  // Keep the tablet controls in that window, independent of its last input device.
  const desktopHost=!!window.atlasMac||location.hostname==='workshop.invalid'||(!web&&!android&&!mobile);
+ const browser=web||(location.protocol==='file:'&&!window.atlasMac);
  const canSwitch=!android,layoutKey=web?'atlas.web.interface':'atlas.local.interface';
  let layout;
  if(canSwitch)try{layout=localStorage.getItem(layoutKey)}catch{}
@@ -27,5 +28,5 @@ const atlasDevice=(()=>{
  measure();
  window.addEventListener('resize',measure);
  window.visualViewport?.addEventListener('resize',measure);
- return {touch,android,web,apple,desktopHost,canSwitch,layoutKey,defaultTouch,tabletLayout};
+ return {touch,android,web,browser,apple,desktopHost,canSwitch,layoutKey,defaultTouch,tabletLayout};
 })();

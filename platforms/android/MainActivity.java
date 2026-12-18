@@ -1,4 +1,4 @@
-package io.github.rimusfirelist.atlasworkshop.preview;
+package io.github.rimusfirelist.atlasworkshop;
 
 import android.app.*;
 import android.content.*;

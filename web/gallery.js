@@ -18,7 +18,7 @@ window.atlasGallery=(()=>{
   homeKey.append(padHome);document.querySelector('.padTop').prepend(homeKey)
  }
  const hint=$('galleryHint');
- hint.textContent=atlasDevice.web?'作品保存在此浏览器。换设备或清理网站数据前，请先导出工程。':'作品保存在此应用中。请用「保存工程」另存文件，保留独立备份。';
+ hint.textContent=atlasDevice.browser?'作品保存在此浏览器。移动 HTML、换设备或清理浏览器数据前，请先导出工程。':'作品保存在此应用中。请用「保存工程」另存文件，保留独立备份。';
  function close(){
   sequence++;observer.disconnect();queue.length=0;
   if(root.open)root.close();

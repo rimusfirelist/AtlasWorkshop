@@ -1,4 +1,4 @@
-# Standalone preview build with JDK 17 and stock Android SDK tools, no Gradle download.
+# Standalone build with JDK 17 and stock Android SDK tools, no Gradle download.
 param(
     [string]$Jdk=$env:JAVA_HOME,
     [string]$BuildTools="$env:ANDROID_HOME/build-tools/36.0.0",
@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $work=Join-Path $root ('dist/android-'+[guid]::NewGuid().ToString('N'))
-$keys=Join-Path $root 'dist/preview-keys'
+$keys=Join-Path $root '.signing/android'
 $jar=Join-Path $Platform 'android.jar'
 function Invoke-AtlasBuild($Exe,[string[]]$Options){
     & $Exe @Options
@@ -29,13 +29,15 @@ Invoke-AtlasBuild "$Jdk/bin/java.exe" @('-cp',"$BuildTools/lib/d8.jar",'com.andr
 # jar normalizes Windows separators inside nested assets, required by AssetManager.
 Invoke-AtlasBuild "$Jdk/bin/jar.exe" @('uf',"$work/base.apk",'-C',"$work/dex",'classes.dex','-C',$work,'assets')
 Invoke-AtlasBuild "$BuildTools/zipalign.exe" @('-P','16','-f','4',"$work/base.apk","$work/aligned.apk")
-$store="$keys/atlas-preview.p12"
-$pass="$keys/preview-password.txt"
+$store="$keys/atlas-upload.p12"
+$pass="$keys/upload-password.txt"
 if(!(Test-Path $store)){
     [IO.File]::WriteAllText($pass,[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)))
-    Invoke-AtlasBuild "$Jdk/bin/keytool.exe" @('-genkeypair','-keystore',$store,'-storetype','PKCS12','-storepass:file',$pass,'-dname','CN=Atlas Workshop Local Preview','-alias','preview','-keyalg','RSA','-keysize','3072','-validity','3650')
+    Invoke-AtlasBuild "$Jdk/bin/keytool.exe" @('-genkeypair','-keystore',$store,'-storetype','PKCS12','-storepass:file',$pass,'-dname','CN=Atlas Workshop Android','-alias','atlas','-keyalg','RSA','-keysize','3072','-validity','3650')
 }
-$out="$root/dist/AtlasWorkshop-1.1.0-preview.1.apk"
+$version=([xml](Get-Content "$root/desktop/AtlasWorkshop.csproj" -Raw)).Project.PropertyGroup.Version
+if(!(Select-String -LiteralPath "$PSScriptRoot/AndroidManifest.xml" -SimpleMatch ('android:versionName="'+$version+'"'))){throw 'Check the Android version'}
+$out="$root/dist/AtlasWorkshop-v$version-Android.apk"
 Invoke-AtlasBuild "$Jdk/bin/java.exe" @('-jar',"$BuildTools/lib/apksigner.jar",'sign','--ks',$store,'--ks-pass',"file:$pass",'--out',$out,"$work/aligned.apk")
 Invoke-AtlasBuild "$Jdk/bin/java.exe" @('-jar',"$BuildTools/lib/apksigner.jar",'verify','--verbose','--print-certs',$out)
 Invoke-AtlasBuild "$BuildTools/zipalign.exe" @('-c','-P','16','4',$out)

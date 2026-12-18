@@ -1,6 +1,6 @@
 # 工程接口 v3
 
-Atlas Workshop v1.0.1 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
+Atlas Workshop v1.0.2 读取 AtlasWorkshop/1、AtlasWorkshop/2 和 AtlasWorkshop/3。保存时统一写入 AtlasWorkshop/3。以下最小结构中的必要字段沿用 v1。
 
 `.atlas` 使用 UTF-8 JSON。可以在任意环境生成，再用文件选择器打开。下面是一个可直接保存为 .atlas 的例子。
 

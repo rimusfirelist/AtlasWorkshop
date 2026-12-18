@@ -1,16 +1,16 @@
-# Atlas Workshop 1.1.0-preview.1
+# Atlas Workshop v1.0.2
 
-这条预览分支共用 `web/` 下的编辑器，工程格式沿用 AtlasWorkshop/3。原生预览包只在本地构建。GitHub Pages 从 `gh-pages` 分支根目录发布。
+各平台共用 `web/` 下的编辑器，工程格式沿用 AtlasWorkshop/3。GitHub Pages 从 `gh-pages` 分支根目录发布。
 
 ## 作品库
 
-预览版普通启动先进入作品库。点空白地图直接绘制，点「＋」设置名称、大小及比例。桌面可从左侧打开磁盘文件，触控端点右上角「•••」查看最近文件和恢复草稿。桌面编辑器上方的「作品库」或触控端左上角的应用图标可以返回，点「返回画布」继续编辑，保留当前撤销历史。
+普通启动先进入作品库。点空白地图直接绘制，点「＋」设置名称、大小及比例。桌面可从左侧打开磁盘文件，触控端点右上角「•••」查看最近文件和恢复草稿。桌面编辑器上方的「作品库」或触控端左上角的应用图标可以返回，点「返回画布」继续编辑，保留当前撤销历史。
 
 「导入」会把选中的工程作为独立副本加入作品库。卡片上的「•••」可重命名、复制、收藏、移动分组、导出或归档，触控端也可以长按。点「选择」可批量整理。已归档作品可以恢复。作品库读取本应用或当前浏览器的本地工程和草稿，每个工程最多保留五版。它不会扫描硬盘或自动更新外部文件。清理应用数据、更换设备前，请导出需要保留的工程。
 
 ## 桌面版的触控布局
 
-Windows 和 macOS 预览版首次使用桌面布局。作品库左侧的「切换到触控布局」、编辑器顶栏的平板图标、首选项中的「界面布局」都能切换。点触控界面左上角的地图名，选择「切换到桌面布局」。在作品库中可以从右上角的「•••」切回。应用单独记住这台设备上的选择，不写入地图文件。
+Windows 和 macOS 首次使用桌面布局。作品库左侧的「切换到触控布局」、编辑器顶栏的平板图标、首选项中的「界面布局」都能切换。点触控界面左上角的地图名，选择「切换到桌面布局」。在作品库中可以从右上角的「•••」切回。应用单独记住这台设备上的选择，不写入地图文件。
 
 触控布局沿用平板端的横向笔刷栏和左侧滑杆。横向笔刷栏放不下全部工具时，鼠标滚轮也可横向浏览。键盘仍可用 B 和 E 切换画笔和橡皮，长按临时切换。F5 打开画笔设置，F7 和 F8 控制图层与属性浮窗，Tab 收起或显示画布周围的滑杆和笔刷栏。
 
@@ -29,15 +29,19 @@ Windows 和 macOS 预览版首次使用桌面布局。作品库左侧的「切�
 
 ### Windows
 
-用 .NET 8 SDK 执行 `dotnet publish desktop/AtlasWorkshop.csproj -r win-x64 -c Release --self-contained true -o dist/AtlasWorkshop-Windows-preview`。运行仍需 WebView2。预览版使用独立的本地浏览器数据目录。不要将运行过的目录打包发给他人。
+用 .NET 8 SDK 执行 `dotnet publish desktop/AtlasWorkshop.csproj -r win-x64 -c Release --self-contained true -o dist/AtlasWorkshop-Windows-preview`。运行仍需 WebView2。便携版使用独立的本地浏览器数据目录。不要将运行过的目录打包发给他人。
 
 ### Android
 
 使用 PowerShell 7、JDK 17、Android SDK Platform 36 与 Build Tools 36。设置 JAVA_HOME 和 ANDROID_HOME 后运行 `./platforms/android/build.ps1`。也可以传入 `-Jdk`、`-Platform`、`-BuildTools` 指定目录。最低 Android API 26，需支持现代浏览器功能的 System WebView。
 
-脚本使用本地预览密钥，保存在 `dist/preview-keys/`。同一安装升级需保留同一密钥。勿发布密钥或密码。离线资源由应用加载，通过系统文件选择器读取或写入用户选择的文档。发布前请在真机上测试触控笔、横竖屏切换和文档提供程序。
+首次构建会在 Git 忽略的 `.signing/android/` 生成签名密钥和密码。发布者应单独安全备份，同一安装升级需保留同一签名。切勿上传密钥、口令或整个构建目录。正式应用与内部预览应用包名不同，可以同时保留并通过工程文件转移作品。
 
 ### macOS
+
+正式发布使用 GitHub Actions 的「macOS universal installer」工作流，或在装有 Xcode 命令行工具的 Mac 上运行 `python3 platforms/macos/package.py`。脚本校验两套运行时，合并 Mach-O 架构，保留两个 V8 快照，进行本机临时签名，构建并解包验证通用 PKG。分发前需明确披露 Developer ID 签名和公证状态。
+
+### 仅供开发测试的分架构 ZIP
 
 将 [Electron 45.8.1](https://github.com/electron/electron/releases/tag/v45.8.1) 的 darwin-arm64 和 darwin-x64 原始 ZIP 放进 `dist/cross/`。构建器校验 SHA-256，保留框架符号链接和执行权限。
 

@@ -16,9 +16,9 @@ function metadata(data){
   if(key==='ElectronAsarIntegrity'||key==='NSAppTransportSecurity'||key.endsWith('UsageDescription'))delete doc[key];
  }
  Object.assign(doc,{
-  CFBundleIdentifier:'io.github.rimusfirelist.atlasworkshop.preview',CFBundleName:info.productName,
+  CFBundleIdentifier:'io.github.rimusfirelist.atlasworkshop',CFBundleName:info.productName,
   CFBundleDisplayName:info.productName,CFBundleIconFile:'AtlasWorkshop.icns',
-  CFBundleShortVersionString:info.version.split('-')[0],CFBundleVersion:'1010001',
+  CFBundleShortVersionString:info.version.split('-')[0],CFBundleVersion:info.version,
   LSApplicationCategoryType:'public.app-category.graphics-design'
  });
  return Buffer.from(plist.build(doc));

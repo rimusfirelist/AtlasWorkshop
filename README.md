@@ -1,8 +1,17 @@
-# Atlas Workshop 绘图室 v1.0.1 · 正式版
+# Atlas Workshop 绘图室 v1.0.2
 
-[下载 Windows x64 安装包（MSI，57.7 MB）](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.1/AtlasWorkshop-v1.0.1-x64.msi) · [v1.0.1 更新说明与 SHA-256 校验值](https://github.com/rimusfirelist/AtlasWorkshop/releases/tag/v1.0.1)
+[在线绘图室](https://rimusfirelist.github.io/AtlasWorkshop/) · [正式版下载与校验值](https://github.com/rimusfirelist/AtlasWorkshop/releases/latest) · [更新日志](CHANGELOG.md) · [图文手册](https://rimusfirelist.github.io/AtlasWorkshop/guide/)
 
-安装只需下载 `AtlasWorkshop-v1.0.1-x64.msi`。安装包包含 .NET 桌面运行时、五份练习地图和图文说明，系统需有 Microsoft Edge WebView2 Runtime。该版本未签名。更新前请保存工程并关闭绘图室，安装向导会检测旧版并沿用原目录。
+| 平台 | 选择的文件 | 使用说明 |
+| --- | --- | --- |
+| Windows x64 | [MSI](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2-x64.msi) | 需要 WebView2。保存工程并退出应用后运行，可沿用旧目录或更改位置。 |
+| macOS 13+ | [通用 PKG](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2-macOS-universal.pkg) | Apple 芯片与 Intel 共用一个安装包。 |
+| Android 8+ | [APK](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2-Android.apk) | 使用系统文件选择器导入及导出工程。 |
+| 浏览器 | [离线 HTML](https://github.com/rimusfirelist/AtlasWorkshop/releases/download/v1.0.2/AtlasWorkshop-v1.0.2.html) | 下载后单独打开，包含编辑器、示例和手册。iPhone、iPad 推荐使用在线版。 |
+
+Windows 安装包未签名。Mac 安装包没有 Developer ID 签名和 Apple 公证。若系统阻止安装，可直接使用在线版。桌面版默认使用桌面布局，点平板图标切换到触控布局。在线版默认使用触控布局，点地图名可切回桌面布局。
+
+作品库仅保存当前应用或浏览器中的作品，不会将地图传到 GitHub。更换设备、移动 HTML 文件或清理本机数据前，请先导出 `.atlas` 工程。使用过内部 Android 预览包的用户请先从旧应用导出，再在正式版中导入。
 
 本仓库提供正式版源码、构建脚本、测试和图文说明。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
@@ -85,7 +94,7 @@
 dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 ```
 
-部署时请保留完整的 dist/app 目录。直接启动其中的 AtlasWorkshop.exe，或把 `.atlas` 拖到 exe 上。跨平台预览版普通启动会先进入[作品库](platforms/README.md#作品库)。如需使用同目录的 `startup.txt` 指向默认工程，请用 `--paint` 启动，文件内容是同目录下工程的文件名。便携版优先使用程序目录下的 `.atlas-local`，只读目录下回退到用户应用数据目录。分享前只复制工程或重新构建软件，避免携带缓存。
+部署时请保留完整的 dist/app 目录。直接启动其中的 AtlasWorkshop.exe，或把 `.atlas` 拖到 exe 上。普通启动会先进入[作品库](platforms/README.md#作品库)。如需使用同目录的 `startup.txt` 指向默认工程，请用 `--paint` 启动，文件内容是同目录下工程的文件名。便携版优先使用程序目录下的 `.atlas-local`，只读目录下回退到用户应用数据目录。分享前只复制工程或重新构建软件，避免携带缓存。
 
 ### 在本机构建安装包
 
@@ -93,7 +102,7 @@ dotnet publish desktop/AtlasWorkshop.csproj -c Release -o dist/app
 
 ```powershell
 ./installer/build.ps1
-./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.0.1-x64.msi
+./installer/verify.ps1 -Msi dist/AtlasWorkshop-v1.0.2-x64.msi
 ```
 
 输出在 `dist/`，包含 MSI 和嵌图的离线 HTML 手册。MSI 包含 .NET 运行时，另需系统的 WebView2 Runtime。默认目标为 `D:\Program Files\AtlasWorkshop`，可在安装向导中更改。没有 D 盘时使用系统 Program Files。安装成功后按需勾选当前用户的桌面快捷方式，默认不勾选。开始菜单始终保留启动入口和说明。

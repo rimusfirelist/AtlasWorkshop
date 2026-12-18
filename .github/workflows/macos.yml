@@ -1,0 +1,22 @@
+name: macOS universal installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test Electron, build universal app and verify installer payload
+        run: python3 platforms/macos/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AtlasWorkshop-macOS-universal
+          path: dist/AtlasWorkshop-v*-macOS-universal.pkg
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

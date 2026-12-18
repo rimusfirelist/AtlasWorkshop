@@ -27,3 +27,7 @@ check.png
 *.jks
 *.keystore
 preview-password.txt
+.signing/
+*.pem
+*.pfx
+*.key

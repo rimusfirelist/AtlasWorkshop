@@ -53,7 +53,7 @@ Confirm-AtlasRow "SELECT * FROM Shortcut WHERE Shortcut = 'EditorShortcut'"
 $files=$db.OpenView('SELECT FileName FROM File')
 $files.Execute()
 $names = while($r=$files.Fetch()) { $r.StringData(1).Split('|')[-1] }
-foreach ($name in 'AtlasWorkshop.exe','AtlasWorkshop.dll','coreclr.dll','WebView2Loader.dll','installed.flag','selection.webp','practice.js','lessons.js','cursors.js','recent.css','recent.js') {
+foreach ($name in 'AtlasWorkshop.exe','AtlasWorkshop.dll','coreclr.dll','WebView2Loader.dll','installed.flag','selection.webp','practice.js','lessons.js','cursors.js','gallery.js','gallery.css','device.js','touch.js','touch.css','recent.css','recent.js') {
     if ($name -notin $names) {throw "Missing $name"}
 }
 if (($names | Where-Object {$_ -match '\.atlas$|^recent-files\.json$|^startup.txt$|^check.png$|\.pdb$|\.log$'})) {throw 'Local files in package'}
