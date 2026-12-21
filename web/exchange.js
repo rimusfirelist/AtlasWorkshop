@@ -28,45 +28,6 @@ function csvValue(v){
  if(typeof v==='string'&&/^[\s]*[=+@-]/.test(s))s="'"+s;
  return '"'+s.replaceAll('"','""')+'"'
 }
-function csvError(row,...columns){
- const location=columns.map(n=>'第 '+n+' 列').join('和');
- return Error('CSV 文件中的数据有误，请检查第 '+row+' 行的'+location+'。')
-}
-function parseCSV(str,source={}){
- const rows=[],rowNumbers=[];
- let row=[],s='',quoted=false,line=1;
- // Count blank spreadsheet rows, but keep quoted line breaks inside their cell.
- function finishRow(){
-  if(row.length||s){rows.push([...row,s]);rowNumbers.push(line)}
-  line++;s='';row=[]
- }
- for(let i=0;i<str.length;i++){
-  let ch=str[i];
-  if(ch==='"'){if(quoted&&str[i+1]==='"'){s+='"';i++}else quoted=!quoted}
-  else if(!quoted&&ch===','){row.push(s);s=''}
-  else if(!quoted&&(ch==='\n'||ch==='\r')){
-   if(ch==='\r'&&str[i+1]==='\n')i++;
-   finishRow()
-  }else s+=ch
- }
- if(quoted)throw csvError(line,row.length+1);
- finishRow();
- if(!rows.length)throw csvError(1,1);
- const [rawHeader,...body]=rows,headerRow=rowNumbers.shift();
- const header=rawHeader.map(k=>k.trim()),firstColumn=new Map();
- for(const [i,key] of header.entries()){
-  const column=i+1;
-  if(!key)throw csvError(headerRow,column);
-  if(firstColumn.has(key))throw csvError(headerRow,firstColumn.get(key),column);
-  firstColumn.set(key,column)
- }
- if(!body.length)throw csvError(headerRow+1,1);
- source.columns=firstColumn;source.rows=rowNumbers;
- return body.map((values,i)=>{
-  if(values.length!==header.length)throw csvError(source.rows[i],Math.min(values.length,header.length)+1);
-  return Object.fromEntries(header.map((key,j)=>[key,values[j]]))
- })
-}
 function spatialData(raw,geographic){
  let features=[];
  const coord=p=>{
@@ -118,39 +79,27 @@ $('dataFile').onchange=async e=>{
  const file=e.target.files[0];e.target.value='';if(!file)return;
  const csv=/\.csv$/i.test(file.name)?{}:null;
  try{
-  const str=(await file.text()).replace(/^\uFEFF/,'');
-  const raw=csv?parseCSV(str,csv):JSON.parse(str);
+  const raw=csv?await readCSV(file,csv):JSON.parse((await file.text()).replace(/^\uFEFF/,''));
   modal('导入矢量数据',a=>{
    let label=field(a,'图层前缀',file.name.replace(/\.[^.]+$/,''),'text');
    let coordMode=field(a,'坐标类型',raw.atlasPlanar||csv?'local':'geo','select',null,{local:'本地 X / Y',geo:'WGS 84 · 经度 / 纬度'});
    let x,y,n;
    if(csv){
-    let keys=[...csv.columns.keys()],options=Object.fromEntries(keys.map(k=>[k,k]));
-    x=field(a,'X 或经度',keys.find(k=>/^(x|lon|longitude|经度)$/i.test(k))||keys[0],'select',null,options);
-    y=field(a,'Y 或纬度',keys.find(k=>/^(y|lat|latitude|纬度)$/i.test(k))||keys[1],'select',null,options);
-    n=field(a,'点名称',keys.find(k=>/^(name|名称)$/i.test(k))||keys[0],'select',null,options)
-   }
-   note(a,'按点、线、面分层，保留属性字段。经纬度导入需要先设置配准。CSV 按 UTF-8 读取为点。');
+    const keys=[...csv.columns.keys()],options=Object.fromEntries(keys.map(k=>[k,k]));
+    const match=pattern=>{
+     const matches=keys.filter(k=>pattern.test(k));
+     return matches.length===1?matches[0]:''
+    };
+    x=field(a,'X 或经度',match(/^(x|lon|longitude|经度)$/i),'select',null,{'':'请选择',...options});
+    y=field(a,'Y 或纬度',match(/^(y|lat|latitude|纬度)$/i),'select',null,{'':'请选择',...options});
+    n=field(a,'点名称',match(/^(name|名称)$/i),'select',null,{'':'不指定',...options});
+    if(x.value&&y.value&&!/^x$/i.test(x.value)&&!/^y$/i.test(y.value))coordMode.value='geo';
+    note(a,'CSV 每行导入一个点。请核对坐标类型和列名。坐标可用负号和小数点。WGS 84 需要先设置地理配准。')
+   }else note(a,'按点、线、面分层，保留属性字段。经纬度导入需要先设置配准。');
    return()=>{
-    let data=raw,geographic=coordMode.value==='geo';
-    if(csv){
-     if(!x.value||!y.value||x.value===y.value)throw Error('请选不同的横纵坐标字段');
-     const keys=[x.value,y.value];
-     data={type:'FeatureCollection',features:raw.map((r,i)=>{
-      const point=keys.map((key,axis)=>{
-       const v=+r[key];
-       if(!r[key].trim()||!Number.isFinite(v)||geographic&&Math.abs(v)>(axis?90:180))
-        throw csvError(csv.rows[i],csv.columns.get(key));
-       return v
-      });
-      const coordinates=geographic?projectCoord(point):pt(...point);
-      const bad=coordinates.findIndex(v=>Math.abs(v)>1e7);
-      if(bad!==-1)throw csvError(csv.rows[i],csv.columns.get(keys[bad]));
-      return {type:'Feature',properties:{...r,name:r[n.value]},geometry:{type:'Point',coordinates}}
-     })};
-     geographic=false
-    }
-    ingestVectors(spatialData(data,geographic),label.value)
+    const geographic=coordMode.value==='geo';
+    const features=csv?csvPoints(raw,csv,x.value,y.value,n.value,geographic):spatialData(raw,geographic);
+    ingestVectors(features,label.value)
    }
   },'导入')
  }catch(err){
