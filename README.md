@@ -19,7 +19,7 @@ Windows 安装包未签名。Mac 安装包没有 Developer ID 签名和 Apple �
 
 本仓库提供正式版源码、构建脚本、测试和图文说明。欢迎通过 Issue 报告问题或通过 Pull Request 贡献改进。请用虚构示例或最小复现说明测试过程，避免提交个人工程、构建产物或缓存。
 
-[笔刷、取样与政区图层](BRUSHES.md) · [工作区与专业工具](STUDIO.md) · [绘图操作指南](WORKFLOW.md) · [工程格式](FORMAT.md) · [第三方组件](THIRD_PARTY.md)
+[笔刷、取样与政区图层](BRUSHES.md) · [工作区与专业工具](STUDIO.md) · [绘图操作指南](WORKFLOW.md) · [CSV 点表格式](CSV.md) · [工程格式](FORMAT.md) · [第三方组件](THIRD_PARTY.md)
 
 这是一款面向虚构世界与本地平面地图的离线矢量编辑器。可绘制海岸、地貌和政区，管理空间数据，推演水文与交通，比较不同年代并制作多图框版面。支持 v1、v2 与 v3 工程，保存统一采用 v3。较旧的程序可能无法读取新增符号，请另存副本后再编辑。
 
@@ -131,6 +131,7 @@ node tests/library.cjs
 node tests/boundaries.cjs
 node tests/workflow.cjs
 node tests/spatial.cjs
+node tests/csv.cjs
 node tests/workspace.cjs
 node tests/terrain.cjs
 node tests/network.cjs
